@@ -178,6 +178,28 @@ stacks well, but for hte desktop version be more like a dashbaord with a sidebar
 - Help moves into the sidebar, so it is still on every screen. The talk-to-type tip is hidden on
   a laptop, since it is about a phone keyboard.
 
+## The Scout look (Joy, 2026-12-03, built in 0.2.0)
+
+Joy, after approving the sidebar: "can we mkae this look a bit prettier... more scout-y"
+
+- **Fonts:** Hanken Grotesk for words, Geist Mono for small labels and numbers, as on Scout's own
+  site. The dashboard rules keep system fonts in wp-admin (`tools/admin-kit/DESIGN.md` §4); the
+  Social center is a page the client opens on their phone, outside wp-admin, so it uses the brand
+  fonts. Both files ship inside the plugin (Latin only, SIL Open Font License 1.1), so the page
+  still asks no other site for anything. Admin screens are unchanged.
+- **Home:** one cerulean welcome band (the deep fill, `--sh-accent-fill`, so white text passes
+  AA) with today's date as a small label, "Hi Name.", how much is waiting and a white **Start with
+  the first one** button. A faint bolt sits on the right of the band. Words never sit on the bolt,
+  and it hides on a phone. When nothing waits, the band says so with a tick and no button.
+- **Labels:** each part opens with a small cerulean mono label above its title (CALENDAR,
+  MONTHLY REPORT, PLANS, SEND PHOTOS, ASK FOR A POST). Card counts read "10 THINGS" in mono.
+- **Report:** numbers as tiles with the label on top; a colored dot beside each network's name
+  (Facebook cerulean, Google teal, Instagram coral, LinkedIn violet, others a gray ring), always
+  with the name written next to it; top posts numbered 01, 02, 03; and Scout's note under the
+  bolt as **A note from Scout**.
+- **White-label sites** (`SCOUT_HUB_BRAND` false): no bolt and no Scout name anywhere on the page;
+  the note reads **Our note**. Everything else is the same.
+
 ## What the client sees
 
 (Step 1 as first built. The client-facing parts are replaced by "Client view" above.)

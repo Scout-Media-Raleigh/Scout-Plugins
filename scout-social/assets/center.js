@@ -76,10 +76,14 @@
 	}
 	function help() { return '<p class="ez-help">' + helpWords() + '</p>'; }
 
+	/* Scout's look: the bolt (only where the site shows Scout's name) and a small label over each title */
+	function bolt() { return D && D.scout ? '<i class="ez-bolt" aria-hidden="true"></i>' : ''; }
+	function eb(text) { return '<p class="ez-eyebrow">' + esc(text) + '</p>'; }
+
 	function head() {
 		var b = D.brand || {};
 		var logo = b.logo ? '<img class="ez-logo" src="' + esc(b.logo) + '" alt="' + esc(b.name) + '">' : '<p class="ez-brand">' + esc(b.name) + '</p>';
-		return '<header class="ez-head">' + logo + '</header>' +
+		return '<header class="ez-head">' + logo + '<span class="ez-made">' + bolt() + 'Social center</span></header>' +
 			(D.preview ? '<p class="ez-preview">You’re previewing this page as Scout. Your answers show in To do and send no email.' + (D.linksOn ? '' : ' Reviewer links are off, so only Scout can open it.') + '</p>' : '');
 	}
 
@@ -165,13 +169,15 @@
 		var mins = Math.max(1, Math.round(q.length * 0.6));
 		var c = D.coming;
 		var lead, first;
+		var mark = D.scout ? '<span class="ez-hero-bolt" aria-hidden="true"></span>' : '';
+		var day = eb(says(D.today, { weekday: 'long', month: 'long', day: 'numeric' }));
 		if (q.length) {
-			lead = '<h1 tabindex="-1">Hi ' + esc(D.me) + '.</h1><p class="ez-lead">' + plural(q.length, 'thing needs', 'things need') + ' you. It takes about ' + plural(mins, 'minute', 'minutes') + '.</p>';
-			first = '<section class="ez-card" aria-labelledby="ez-needs"><h2 id="ez-needs">Needs you</h2><ul class="ez-rows">' + q.map(needRow).join('') + '</ul>' +
-				'<button type="button" class="ez-btn ez-go" data-go="item:' + esc(q[0].key) + '">Start with the first one</button></section>';
+			lead = '<div class="ez-hero">' + mark + day + '<h1 tabindex="-1">Hi ' + esc(D.me) + '.</h1><p class="ez-lead">' + plural(q.length, 'thing needs', 'things need') + ' you. It takes about ' + plural(mins, 'minute', 'minutes') + '.</p>' +
+				'<button type="button" class="ez-btn ez-invert" data-go="item:' + esc(q[0].key) + '">Start with the first one</button></div>';
+			first = '<section class="ez-card" aria-labelledby="ez-needs"><div class="ez-card-top"><h2 id="ez-needs">Needs you</h2><span class="ez-tally">' + plural(q.length, 'thing', 'things') + '</span></div><ul class="ez-rows">' + q.map(needRow).join('') + '</ul></section>';
 		} else {
-			lead = '<h1 tabindex="-1">Hi ' + esc(D.me) + '.</h1>';
-			first = '<div class="ez-card ez-clear"><span class="ez-big-tick" aria-hidden="true">✓</span><p class="ez-lead">You’re all set. Nothing needs you right now.</p></div>';
+			lead = '<div class="ez-hero is-clear">' + mark + day + '<h1 tabindex="-1">Hi ' + esc(D.me) + '.</h1><p class="ez-lead"><span class="ez-tick" aria-hidden="true">✓</span> You’re all set. Nothing needs you right now.</p></div>';
+			first = '';
 		}
 		var plansLine = c.plans.length ? c.plans.map(function (p) {
 			return p.month + (p.state === 'waiting' ? ' needs you' : p.state === 'yes' ? ' is set' : p.state === 'change' ? ': we’re changing it' : ': we’re still making it');
@@ -355,7 +361,7 @@
 
 	/** The calendar on its own screen, opened from the sidebar on a laptop. */
 	function calScreen() {
-		return back() + showToast() + '<h1 tabindex="-1">Your calendar</h1><p class="ez-lead">Every post we’ve made for you, and the ideas we plan to make. Choose a day to see what’s on it, then open any post.</p>' +
+		return back() + showToast() + eb('Calendar') + '<h1 tabindex="-1">Your calendar</h1><p class="ez-lead">Every post we’ve made for you, and the ideas we plan to make. Choose a day to see what’s on it, then open any post.</p>' +
 			calendar(true) + help();
 	}
 
@@ -366,18 +372,22 @@
 	}
 
 	function stat(n, more) {
-		return '<li class="ez-stat"><b class="ez-stat-n">' + esc(n.value) + '</b><span class="ez-stat-l">' + esc(n.label) + '</span>' + chg(n) + (more ? '<span class="ez-soft ez-small">' + esc(n.about) + '</span>' : '') + '</li>';
+		return '<li class="ez-stat"><span class="ez-stat-l">' + esc(n.label) + '</span><b class="ez-stat-n">' + esc(n.value) + '</b>' + chg(n) + (more ? '<span class="ez-soft ez-small">' + esc(n.about) + '</span>' : '') + '</li>';
 	}
+
+	/* Each network keeps its own color from Scout's data set wherever it shows, always beside its name */
+	var NETDOT = { Facebook: 1, Google: 2, Instagram: 3, LinkedIn: 5 };
+	function dot(name) { return '<i class="ez-dot' + (NETDOT[name] ? ' is-d' + NETDOT[name] : '') + '" aria-hidden="true"></i>'; }
 
 	var FIRST = ['views', 'engagement', 'followers', 'actions', 'reach', 'clicks', 'posts'];
 
 	function reportCard() {
 		var r = (D.reports || [])[0];
 		if (!r) {
-			return '<section class="ez-card ez-rep" aria-labelledby="ez-rep-h"><h2 id="ez-rep-h">How your posts are doing</h2><p class="ez-soft">Your first monthly report shows here after your first full month of posts.</p></section>';
+			return '<section class="ez-card ez-rep" aria-labelledby="ez-rep-h">' + eb('Monthly report') + '<h2 id="ez-rep-h">How your posts are doing</h2><p class="ez-soft">Your first monthly report shows here after your first full month of posts.</p></section>';
 		}
 		var top = r.numbers.slice().sort(function (a, b) { return FIRST.indexOf(a.key) - FIRST.indexOf(b.key); }).slice(0, 3);
-		return '<section class="ez-card ez-rep" aria-labelledby="ez-rep-h"><h2 id="ez-rep-h">How your posts did in ' + esc(r.month) + '</h2>' +
+		return '<section class="ez-card ez-rep" aria-labelledby="ez-rep-h">' + eb('Monthly report') + '<h2 id="ez-rep-h">How your posts did in ' + esc(r.month) + '</h2>' +
 			'<ul class="ez-stats">' + top.map(function (n) { return stat(n, false); }).join('') + '</ul>' +
 			'<button type="button" class="ez-btn ez-other" data-go="report:' + esc(r.ym) + '">See the full report</button></section>';
 	}
@@ -387,22 +397,22 @@
 		var i = Math.max(0, list.map(function (r) { return r.ym; }).indexOf(ym));
 		var r = list[i];
 		if (!r) {
-			return back() + '<h1 tabindex="-1">How your posts are doing</h1><div class="ez-card"><p>Your first monthly report shows here after your first full month of posts.</p></div>' + help();
+			return back() + eb('Monthly report') + '<h1 tabindex="-1">How your posts are doing</h1><div class="ez-card"><p>Your first monthly report shows here after your first full month of posts.</p></div>' + help();
 		}
 		var older = list[i + 1], newer = list[i - 1];
 		var swap = older || newer ? '<div class="ez-cal-nav">' +
 			(older ? '<button type="button" class="ez-back" data-swap="report:' + esc(older.ym) + '"><span aria-hidden="true">‹</span> ' + esc(older.month) + '</button>' : '') +
 			(newer ? '<button type="button" class="ez-back ez-later" data-swap="report:' + esc(newer.ym) + '">' + esc(newer.month) + ' <span aria-hidden="true">›</span></button>' : '') + '</div>' : '';
-		return back() + showToast() + '<h1 tabindex="-1">How your posts did in ' + esc(r.month) + '</h1>' + swap +
-			(r.note ? '<div class="ez-words"><b>Our note</b><p>' + esc(r.note) + '</p></div>' : '') +
+		return back() + showToast() + eb('Monthly report') + '<h1 tabindex="-1">How your posts did in ' + esc(r.month) + '</h1>' + swap +
+			(r.note ? '<div class="ez-words ez-note"><b>' + bolt() + (D.scout ? 'A note from Scout' : 'Our note') + '</b><p>' + esc(r.note) + '</p></div>' : '') +
 			'<section class="ez-card" aria-labelledby="ez-nums"><h2 id="ez-nums">The month in numbers</h2><ul class="ez-stats is-full">' + r.numbers.map(function (n) { return stat(n, true); }).join('') + '</ul></section>' +
 			(r.networks.length ? '<section class="ez-card" aria-labelledby="ez-nets"><h2 id="ez-nets">By network</h2><ul class="ez-rows ez-nets">' + r.networks.map(function (n) {
-				return '<li><b>' + esc(n.name) + '</b><ul>' + n.numbers.map(function (x) {
+				return '<li><b>' + dot(n.name) + esc(n.name) + '</b><ul>' + n.numbers.map(function (x) {
 					return '<li><span class="ez-net-v">' + esc(x.value) + '</span> ' + esc(x.after) + chg(x) + '</li>';
 				}).join('') + '</ul></li>';
 			}).join('') + '</ul></section>' : '') +
-			(r.top.length ? '<section class="ez-card" aria-labelledby="ez-top"><h2 id="ez-top">Your top posts</h2><ol class="ez-rows ez-top">' + r.top.map(function (t) {
-				return '<li><div class="ez-row is-static' + (t.img ? '' : ' no-pic') + '">' + (t.img ? thumb(t.img, '') : '') + '<span class="ez-row-text"><b>' + esc([t.net, t.day].filter(Boolean).join(', ')) + '</b>' +
+			(r.top.length ? '<section class="ez-card" aria-labelledby="ez-top"><h2 id="ez-top">Your top posts</h2><ol class="ez-rows ez-top">' + r.top.map(function (t, k) {
+				return '<li><div class="ez-row is-static' + (t.img ? '' : ' no-pic') + '"><span class="ez-rank" aria-hidden="true">' + (k < 9 ? '0' : '') + (k + 1) + '</span>' + (t.img ? thumb(t.img, '') : '') + '<span class="ez-row-text"><b>' + (t.net ? dot(t.net) : '') + esc([t.net, t.day].filter(Boolean).join(', ')) + '</b>' +
 					'<span>' + (t.words ? '“' + esc(t.words) + '”' : 'A post with no words') + '</span>' +
 					'<span class="ez-top-nums">' + t.numbers.map(function (x) { return '<span>' + esc(x.value + ' ' + x.after) + '</span>'; }).join('') + '</span>' +
 					(t.link ? '<a class="ez-out" href="' + esc(t.link) + '" target="_blank" rel="noopener">See it on ' + esc(t.net || 'the network') + '</a>' : '') + '</span></div></li>';
@@ -412,7 +422,7 @@
 
 	function plans() {
 		var list = D.coming.plans;
-		return back() + showToast() + '<h1 tabindex="-1">Your plans</h1><p class="ez-lead">What we plan to post each month. Saying yes to a plan says yes to the ideas. You still see each post before it goes out.</p>' +
+		return back() + showToast() + eb('Plans') + '<h1 tabindex="-1">Your plans</h1><p class="ez-lead">What we plan to post each month. Saying yes to a plan says yes to the ideas. You still see each post before it goes out.</p>' +
 			(list.length ? list.map(function (p) {
 				return '<section class="ez-card"><div class="ez-card-top"><h2>' + esc(p.month) + '</h2>' + chip(p.state) + '</div>' +
 					(p.state === 'planning' ? '<p>We’re still making it.' + (p.note ? ' ' + esc(p.note) : '') + '</p>' : '<p>' + esc(p.goal) + '</p><p class="ez-soft">' + plural(p.items.length, 'planned post', 'planned posts') + '.</p>' +
@@ -532,7 +542,7 @@
 
 	function photos(key) {
 		var q = key ? find(key) : null;
-		return back() + showToast() + '<h1 tabindex="-1">Send us photos</h1>' +
+		return back() + showToast() + eb('Send photos') + '<h1 tabindex="-1">Send us photos</h1>' +
 			'<p class="ez-lead">' + (q ? 'For ' + esc(q.why) + ': ' + esc(q.what) + '. ' : '') + 'Pick them from your phone. The originals are best.</p>' +
 			'<section class="ez-card">' + picker() + (T.picked.length ? box('from', 'What are they from?', 'Like “Saturday’s quinceañera.”', true) +
 			'<div class="ez-actions"><button type="button" class="ez-btn ez-go" data-sendfiles="photos">Send ' + (T.picked.length === 1 ? 'it' : 'them') + '</button></div>' : '') + '</section>' + help();
@@ -540,7 +550,7 @@
 
 	function ask() {
 		var list = D.coming.asked;
-		return back() + showToast() + '<h1 tabindex="-1">Ask us for a post</h1>' +
+		return back() + showToast() + eb('Ask for a post') + '<h1 tabindex="-1">Ask us for a post</h1>' +
 			'<p class="ez-lead">Tell us what to post about, the way you’d tell a friend. Add the date if there is one. We’ll pick where it goes.</p>' +
 			'<section class="ez-card">' + box('ask', 'What should we post about?', 'For example: “Our Valentine’s dinner, before February 14.”') +
 			'<p class="ez-q">Photos for it <span class="ez-soft">(you can skip this)</span></p>' + picker() +
@@ -609,7 +619,7 @@
 			photos: q.filter(function (x) { return x.kind === 'need'; }).length
 		};
 		var brand = b.logo ? '<img class="ez-sb-logo" src="' + esc(b.logo) + '" alt="' + esc(b.name) + '">' : '<p class="ez-sb-name">' + esc(b.name) + '</p>';
-		return '<div class="ez-sb-in"><div class="ez-sb-brand">' + brand + '<p class="ez-sb-sub">Social center</p></div><ul class="ez-sb-list">' + PARTS.map(function (p) {
+		return '<div class="ez-sb-in"><div class="ez-sb-brand">' + brand + '<p class="ez-sb-sub">' + bolt() + 'Social center</p></div><ul class="ez-sb-list">' + PARTS.map(function (p) {
 			var n = count[p[0]] || 0;
 			return '<li><button type="button" class="ez-sb-item" data-go="' + p[0] + '"' + (on === p[0] ? ' aria-current="page"' : '') + (sending ? ' disabled' : '') + '>' + esc(p[1]) +
 				(n ? '<span class="ez-badge" aria-hidden="true">' + n + '</span><span class="ez-sr">, ' + n + (n === 1 ? ' needs' : ' need') + ' you</span>' : '') + '</button></li>';

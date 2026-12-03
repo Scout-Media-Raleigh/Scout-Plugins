@@ -6,7 +6,8 @@
  * can never hand one person's page to another. The shell's script POSTs to the same address
  * with the X-Scout-Social header; the reply carries their posts, plans and requests only after
  * the link or cookie checks out. Answers, requests and photos are POSTs too. The page loads no
- * theme, no tracking and no fonts.
+ * theme and no tracking, and asks no other site for anything: its two brand fonts come from the
+ * plugin (assets/fonts).
  *
  * The client sees a small dashboard (spec, "Client view"): what needs them first, as a list of
  * posts, month plans and photo asks, soonest first, then their posts, plans, requests and photos.
@@ -322,6 +323,8 @@ function scout_social_payload( array $viewer ): array {
 	return array(
 		'ok'        => true,
 		'brand'     => scout_social_brand(),
+		// Scout's bolt and name show unless the site is white-label (SCOUT_HUB_BRAND false), as in the Scout menu.
+		'scout'     => ! defined( 'SCOUT_HUB_BRAND' ) || (bool) SCOUT_HUB_BRAND,
 		'me'        => scout_social_first_name( $viewer['name'] ),
 		'preview'   => 'preview' === $viewer['via'],
 		'linksOn'   => scout_social_settings()['links_on'],
@@ -547,6 +550,7 @@ function scout_social_shell(): void {
 <meta name="format-detection" content="telephone=no">
 <title>Your social posts</title>
 <style><?php echo scout_social_tokens_css(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- custom properties from the plugin's own kit file. ?></style>
+<link rel="preload" href="<?php echo esc_url( SCOUT_SOCIAL_URL . 'assets/fonts/hanken-grotesk-latin.woff2' ); ?>" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="<?php echo esc_url( SCOUT_SOCIAL_URL . 'assets/center.css?ver=' . $ver ); ?>">
 <script src="<?php echo esc_url( SCOUT_SOCIAL_URL . 'assets/center.js?ver=' . $ver ); ?>" defer></script>
 </head>

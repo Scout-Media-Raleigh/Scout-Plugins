@@ -24,6 +24,16 @@ monthly report. For now Scout imports posts, plans and reports by file; the live
   sidebar replaces Back on those parts; a post, plan or photo ask opened from one keeps Back and
   keeps its part marked. From 1240px Home splits into two columns: Needs you and the calendar,
   then the report and tiles beside them.
+- **The Scout look.** Hanken Grotesk for words and Geist Mono for small labels and numbers, the
+  same fonts as Scout's own site, served from the plugin. Home opens on one cerulean welcome band
+  with today's date, "Hi Name.", how much is waiting and **Start with the first one** in white.
+  Each part opens with a small label above its title ("MONTHLY REPORT"). The report shows its
+  numbers as tiles, a colored dot beside each network's name (Facebook, Google, Instagram and
+  LinkedIn each keep their own color; the name is always written beside it), the top posts
+  numbered 01, 02, 03, and Scout's note under the bolt as **A note from Scout**. On a white-label
+  site (`SCOUT_HUB_BRAND` false) the bolt and Scout's name never show; the note reads **Our note**.
+  Words never sit on the bolt, and the bolt in the band hides on a phone, so every line keeps its
+  contrast.
 - **Your calendar.** Three ways to see it: **Week** (seven days, each post with its picture, time
   and status), **Month** (a grid with a mark on each day that has something, a legend in words,
   and the tapped day's posts under it) and **One by one** (everything from today on, by date).
@@ -223,9 +233,10 @@ Reports:
 
 ## What this feature needs from the theme
 
-- **Nothing.** The page stands alone: it loads no theme, no tracking and no web fonts. It uses
-  Scout's Dashboard design branch (`tools/admin-kit/DESIGN.md`), with the tokens read from this
-  plugin's copy of the admin kit, and the business name and logo (Scout Core's Business info and
+- **Nothing.** The page stands alone: it loads no theme and no tracking, and asks no other site
+  for anything. Its two brand fonts, Hanken Grotesk and Geist Mono, ship inside the plugin
+  (`assets/fonts/`, SIL Open Font License). It uses Scout's Dashboard design branch
+  (`tools/admin-kit/DESIGN.md`), with the tokens read from this plugin's copy of the admin kit, and the business name and logo (Scout Core's Business info and
   DESIGN.md logo, else the custom logo, else the site icon).
 - **Where it lands:** its own address, `/social-center/`. Nothing is added to other pages.
 
