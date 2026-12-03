@@ -15,16 +15,23 @@ monthly report. For now Scout imports posts, plans and reports by file; the live
 - **Home.** "Hi Name." and how much is waiting: "5 things need you. It takes about 3 minutes."
   A **Needs you** card lists each post, plan and photo ask in date order, with **Start with the
   first one**. Then **Your calendar**, **How your posts did in {month}**, and three tiles: **Your
-  plans**, **Ask us for a post** and **Send us photos**, each with a one-line status. On a wide
-  screen the calendar sits under Needs you and the report and tiles sit beside them; on a phone
+  plans**, **Ask us for a post** and **Send us photos**, each with a one-line status. On a phone
   it is one column in that order.
+- **On a laptop, a sidebar (from 1000px wide).** The left side holds the business name and
+  **Home**, **Calendar**, **Monthly report**, **Plans**, **Ask for a post** and **Send photos**,
+  with a count beside each part that has something waiting for them, and Scout's phone number at
+  the bottom. The part they are in is marked with a bar and read aloud as the current page. The
+  sidebar replaces Back on those parts; a post, plan or photo ask opened from one keeps Back and
+  keeps its part marked. From 1240px Home splits into two columns: Needs you and the calendar,
+  then the report and tiles beside them.
 - **Your calendar.** Three ways to see it: **Week** (seven days, each post with its picture, time
   and status), **Month** (a grid with a mark on each day that has something, a legend in words,
   and the tapped day's posts under it) and **One by one** (everything from today on, by date).
   Planned ideas from a month plan show on days that have no post yet, marked as ideas; one that
   needs a photo from them says so. Arrows move a week or a month, from 30 days back to the last
   thing planned. Every post opens. A phone starts on Week, a wider screen on Month, and the page
-  remembers the last view picked on that device.
+  remembers the last view picked on that device. On a laptop, **Calendar** in the sidebar opens it
+  on its own screen with bigger days.
 - **How your posts did.** The newest monthly report on Home: three big numbers (times seen;
   likes, comments and shares; new followers, or what that month has) with the change from the
   month before in words ("About 1.8 times as many as October"). **See the full report** opens the

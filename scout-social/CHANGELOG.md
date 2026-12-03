@@ -8,15 +8,21 @@ Step 2 of the spec (`docs/social-review-spec.md`): the client's plan, requests a
 client view as a dashboard they click through (Joy, 2026-12-03: "make it more dashboard-y... make
 it click through able, just make it clear what they need to do"), with a calendar and the monthly
 report on it (Joy, 2026-12-03: "a calendar view... by week, by month or one by one", "and then
-the reports are on there too").
+the reports are on there too"), stacked on a phone and with a sidebar on a laptop (Joy,
+2026-12-03: "a mobile version since it stacks well... with a sidebar").
 
 - **Renamed to the Social center, at `/social-center/`.** The 0.1.0 page at `/social-review/` was
   never released, so nothing redirects. The sign-in cookie is now `scout_social_center`.
 - **Home opens on what needs them.** "Hi Name." and "5 things need you. It takes about 3
   minutes.", then a Needs you card listing each post, plan and photo ask in date order with
   Start with the first one, then the calendar, the month's report and three tiles: Your plans,
-  Ask us for a post, Send us photos. Two columns on a wide screen, one on a phone. Rows and tiles
-  click through to one screen each, with Back, "1 of 5" and Skip for now.
+  Ask us for a post, Send us photos. One column on a phone. Rows and tiles click through to one
+  screen each, with Back, "1 of 5" and Skip for now.
+- **On a laptop, a sidebar (from 1000px):** Home, Calendar, Monthly report, Plans, Ask for a post
+  and Send photos, with a count where something waits for them, the business name on top and
+  Scout's number at the bottom. The current part is marked with a bar and `aria-current`. Calendar
+  gets its own screen with bigger days. Home goes to two columns from 1240px. The page shell is now
+  a sidebar `nav` beside the `main`; on a phone the sidebar stays hidden and nothing changes.
 - **Your calendar:** Week, Month or One by one, with arrows from 30 days back to the last thing
   planned. Each post shows its picture, time and status; planned ideas show on days without a
   post yet. The month grid marks each day with a shape per status and a legend in words; tapping

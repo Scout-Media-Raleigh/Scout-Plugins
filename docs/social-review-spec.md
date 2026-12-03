@@ -160,6 +160,24 @@ built from Vista by `Scout-Internal/ops/tools/vista-report.py` so the math is th
 - Clients with Recon get a link to their Recon report as well; the Social center report covers
   social only.
 
+## Phone stacks, laptop gets a sidebar (Joy, 2026-12-03, built in 0.2.0)
+
+Joy, after approving the calendar and report version: "can we do this as a mobile version since it
+stacks well, but for hte desktop version be more like a dashbaord with a sidebar?"
+
+- **Phone and tablet (under 1000px):** unchanged. One column, home tiles and Back to move around.
+- **Laptop (1000px and up):** a white sidebar on the left with the business name, then Home,
+  Calendar, Monthly report, Plans, Ask for a post and Send photos, then Scout's number at the
+  bottom. A count shows beside each part with something waiting (Home counts everything; Plans and
+  Send photos count their own). The current part has a bar and `aria-current="page"`, so it is
+  never shown by colour alone. The sidebar stays in view as the page scrolls.
+- **Back:** the sidebar replaces Back on the parts themselves. A post, plan or photo ask opened
+  from a part keeps Back, "1 of 5" and Skip for now, and the sidebar keeps that part marked.
+- **Calendar** gets its own screen from the sidebar, with bigger days. Home keeps its calendar.
+- **Home** splits into two columns from 1240px, when there is room beside the sidebar.
+- Help moves into the sidebar, so it is still on every screen. The talk-to-type tip is hidden on
+  a laptop, since it is about a phone keyboard.
+
 ## What the client sees
 
 (Step 1 as first built. The client-facing parts are replaced by "Client view" above.)

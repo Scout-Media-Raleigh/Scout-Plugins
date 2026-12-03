@@ -2,11 +2,15 @@
    then their posts, plans, requests and photos, each a click away (Joy, 2026-12-03: "make it
    more dashboard-y... make it click through able, just make it clear what they need to do"),
    with a calendar by week, by month or one by one, and the month's report on it (Joy, 2026-12-03).
+   On a phone it stacks; on a laptop a sidebar holds the parts, like a dashboard (Joy, 2026-12-03:
+   "a mobile version since it stacks well... with a sidebar").
    Draws only from the data the server sends after the private link or cookie checks out. */
 (function () {
 	'use strict';
 
 	var root = document.getElementById('ez');
+	var app = document.getElementById('ez-app');
+	var side = document.getElementById('ez-sb');
 	var D = null;
 	var T = { keep: {}, open: {}, picked: [], people: '', ok: '', forKey: '', nudge: {}, toobig: false, need: false, cal: null };
 	var toast = null;
@@ -66,10 +70,11 @@
 
 	/* ---------- Pieces every screen uses ---------- */
 
-	function help() {
+	function helpWords() {
 		var h = (D && D.help) || {};
-		return '<p class="ez-help">' + (h.phone ? 'Stuck? Call or text us at <a href="tel:' + esc(h.tel) + '">' + esc(h.phone) + '</a>' : 'Stuck? Call or text the person who sent you this link.') + '</p>';
+		return h.phone ? 'Stuck? Call or text us at <a href="tel:' + esc(h.tel) + '">' + esc(h.phone) + '</a>' : 'Stuck? Call or text the person who sent you this link.';
 	}
+	function help() { return '<p class="ez-help">' + helpWords() + '</p>'; }
 
 	function head() {
 		var b = D.brand || {};
@@ -261,7 +266,7 @@
 		return '<div class="ez-month"><div class="ez-wk" aria-hidden="true">' + names + '</div><div class="ez-grid">' + cells + '</div></div>' +
 			'<ul class="ez-legend" aria-label="What the marks mean">' + legend.map(function (l) { return '<li><span class="ez-pip is-' + l[0] + '"><i aria-hidden="true"></i></span>' + l[1] + '</li>'; }).join('') + '</ul>' +
 			'<div class="ez-picked"><h3>' + esc(longDay(T.cal.pick)) + (T.cal.pick === D.today ? ' <span class="ez-soft">(today)</span>' : '') + '</h3>' +
-			(picked.length ? '<ul class="ez-rows">' + picked.map(evRow).join('') + '</ul>' : '<p class="ez-soft">Nothing planned this day. Tap a day with marks to see what’s on it.</p>') + '</div>';
+			(picked.length ? '<ul class="ez-rows">' + picked.map(evRow).join('') + '</ul>' : '<p class="ez-soft">Nothing planned this day. Choose a day with marks to see what’s on it.</p>') + '</div>';
 	}
 
 	function weekView(all) {
@@ -303,7 +308,7 @@
 		T.cal = { view: /^(week|month|list)$/.test(v || '') ? v : (window.innerWidth < 600 ? 'week' : 'month'), at: D.today, pick: D.today };
 	}
 
-	function calendar() {
+	function calendar(full) {
 		calSetup();
 		var all = events();
 		var v = T.cal.view;
@@ -324,7 +329,7 @@
 				'<button type="button" class="ez-nav-btn" data-cal="1" aria-label="Later ' + unit + '"' + (end < b.hi ? '' : ' disabled') + '><span aria-hidden="true">›</span></button>' +
 				(now ? '' : '<button type="button" class="ez-link" data-cal="0">Back to this ' + unit + '</button>') + '</div>';
 		}
-		return '<section class="ez-card ez-cal" aria-labelledby="ez-cal-h"><div class="ez-card-top"><h2 id="ez-cal-h">Your calendar</h2>' + seg + '</div>' + nav +
+		return '<section class="ez-card ez-cal' + (full ? ' is-full' : '') + '" aria-labelledby="ez-cal-h"><div class="ez-card-top"><h2 id="ez-cal-h"' + (full ? ' class="ez-sr"' : '') + '>Your calendar</h2>' + seg + '</div>' + nav +
 			(v === 'month' ? monthView(all) : v === 'week' ? weekView(all) : listView(all)) + '</section>';
 	}
 
@@ -332,7 +337,7 @@
 	function calDraw(sel) {
 		var sec = root.querySelector('.ez-cal');
 		if (!sec) { draw(); return; }
-		sec.outerHTML = calendar();
+		sec.outerHTML = calendar(cur() === 'calendar');
 		var el = root.querySelector(sel);
 		if (!el || el.disabled) { el = root.querySelector('.ez-cal [data-cal]:not([disabled])') || root.querySelector('.ez-cal .ez-seg-btn.is-on'); }
 		if (el) { el.focus({ preventScroll: true }); }
@@ -346,6 +351,12 @@
 		var m = T.cal.at.slice(0, 7);
 		var hit = events().filter(function (e) { return e.date.slice(0, 7) === m; })[0];
 		T.cal.pick = D.today.slice(0, 7) === m ? D.today : hit ? hit.date : T.cal.at;
+	}
+
+	/** The calendar on its own screen, opened from the sidebar on a laptop. */
+	function calScreen() {
+		return back() + showToast() + '<h1 tabindex="-1">Your calendar</h1><p class="ez-lead">Every post we’ve made for you, and the ideas we plan to make. Choose a day to see what’s on it, then open any post.</p>' +
+			calendar(true) + help();
 	}
 
 	/* ---------- How their posts did ---------- */
@@ -415,7 +426,7 @@
 			(hint ? '<p class="ez-soft">' + hint + '</p>' : '') +
 			'<textarea class="ez-box" id="box-' + esc(key) + '" data-keep="' + esc(key) + '">' + esc(T.keep[key] || '') + '</textarea>' +
 			'<p class="ez-hint">Tip: tap the microphone on your keyboard to talk instead of type.</p>' +
-			(nudge ? '<p class="ez-nudge" role="alert">Please write a few words first, then tap Send.</p>' : '') + '</div>';
+			(nudge ? '<p class="ez-nudge" role="alert">Please write a few words first, then press Send.</p>' : '') + '</div>';
 	}
 
 	function itemBar(key) {
@@ -510,7 +521,7 @@
 				toggle('ok', 'yes', 'Yes, everyone is OK') + toggle('ok', 'no', 'No, or I’m not sure') + '</div>' +
 				(T.ok === 'no' ? '<p class="ez-soft">That’s fine. We’ll keep them and won’t post the people in them.</p>' : '') + '</div>';
 		}
-		if (T.need === 'people') { out += '<p class="ez-nudge" role="alert">Please answer the question' + (T.people === 'yes' ? 's' : '') + ' above, then tap Send.</p>'; }
+		if (T.need === 'people') { out += '<p class="ez-nudge" role="alert">Please answer the question' + (T.people === 'yes' ? 's' : '') + ' above, then press Send.</p>'; }
 		return out;
 	}
 
@@ -557,6 +568,7 @@
 		var arg = i < 0 ? '' : go.slice(i + 1);
 		switch (name) {
 			case 'plans': return plans();
+			case 'calendar': return calScreen();
 			case 'report': return report(arg);
 			case 'ask': return ask();
 			case 'photos': return photos(arg);
@@ -570,10 +582,51 @@
 	/* ---------- Moving between screens: each one is a history step, so the phone's back button works ---------- */
 
 	function cur() { return stack[stack.length - 1]; }
+
+	/* ---------- The sidebar on a laptop: every part one click away, with what needs them counted ---------- */
+
+	var PARTS = [['home', 'Home'], ['calendar', 'Calendar'], ['report', 'Monthly report'], ['plans', 'Plans'], ['ask', 'Ask for a post'], ['photos', 'Send photos']];
+
+	/** Which part a screen belongs to: the screen itself, or for a post, plan or photo ask, where they opened it from. */
+	function part() {
+		var i, go, n;
+		for (i = stack.length - 1; i >= 0; i--) {
+			go = stack[i];
+			n = go.split(':')[0];
+			if (n === 'photos' && go !== 'photos') { continue; }
+			if (PARTS.some(function (p) { return p[0] === n; })) { return n; }
+		}
+		return 'home';
+	}
+
+	function sidebar() {
+		var b = D.brand || {};
+		var q = needs();
+		var on = part();
+		var count = {
+			home: q.length,
+			plans: D.coming.plans.filter(function (p) { return p.state === 'waiting'; }).length,
+			photos: q.filter(function (x) { return x.kind === 'need'; }).length
+		};
+		var brand = b.logo ? '<img class="ez-sb-logo" src="' + esc(b.logo) + '" alt="' + esc(b.name) + '">' : '<p class="ez-sb-name">' + esc(b.name) + '</p>';
+		return '<div class="ez-sb-in"><div class="ez-sb-brand">' + brand + '<p class="ez-sb-sub">Social center</p></div><ul class="ez-sb-list">' + PARTS.map(function (p) {
+			var n = count[p[0]] || 0;
+			return '<li><button type="button" class="ez-sb-item" data-go="' + p[0] + '"' + (on === p[0] ? ' aria-current="page"' : '') + (sending ? ' disabled' : '') + '>' + esc(p[1]) +
+				(n ? '<span class="ez-badge" aria-hidden="true">' + n + '</span><span class="ez-sr">, ' + n + (n === 1 ? ' needs' : ' need') + ' you</span>' : '') + '</button></li>';
+		}).join('') + '</ul><p class="ez-sb-help">' + helpWords() + '</p></div>';
+	}
+
 	function draw() {
 		var go = cur();
-		root.className = 'ez' + (go === 'home' || go === 'posts' ? ' is-wide' : '');
+		var n = go.split(':')[0];
+		var top = n === 'calendar' || n === 'report' || n === 'plans' || n === 'ask' || go === 'photos';
+		root.className = 'ez' + (go === 'home' || go === 'posts' || n === 'calendar' ? ' is-wide' : '') + (top ? ' is-top' : '');
 		root.innerHTML = screen(go);
+		if (side && app) {
+			side.innerHTML = sidebar();
+			side.hidden = false;
+			app.classList.add('has-sb');
+		}
 		var h = root.querySelector('h1');
 		if (h) { h.focus({ preventScroll: true }); }
 	}
@@ -720,9 +773,9 @@
 
 	/* ---------- Clicks and typing ---------- */
 
-	root.addEventListener('click', function (e) {
+	function onClick(e) {
 		var b = e.target.closest('button');
-		if (!b || busy) { return; }
+		if (!b || busy || sending) { return; }
 		var d = b.dataset;
 		if (d.back) {
 			if (hist && stack.length > 1) { history.back(); } else { if (stack.length > 1) { stack.pop(); } draw(); }
@@ -736,6 +789,7 @@
 			}
 			if (d.go === 'ask' && cur() !== 'ask') { T.picked = []; T.people = ''; T.ok = ''; T.toobig = false; T.notmedia = 0; T.forKey = ''; }
 			T.need = false;
+			if (d.go === cur()) { window.scrollTo(0, 0); var h = root.querySelector('h1'); if (h) { h.focus({ preventScroll: true }); } return; }
 			show(d.go, cur() === 'failed');
 			return;
 		}
@@ -761,7 +815,9 @@
 			return;
 		}
 		if (d.retry && T.retry) { var r = T.retry; T.retry = null; r(); }
-	});
+	}
+	root.addEventListener('click', onClick);
+	if (side) { side.addEventListener('click', onClick); }
 
 	root.addEventListener('input', function (e) {
 		var k = e.target.getAttribute('data-keep');
@@ -786,6 +842,7 @@
 
 	function expired(h) {
 		document.title = 'This link has stopped working';
+		if (side && app) { side.hidden = true; app.classList.remove('has-sb'); }
 		root.innerHTML = '<div class="ez-card ez-clear"><h1 tabindex="-1">This link has stopped working.</h1>' +
 			(h && h.phone ? '<p class="ez-lead">Call or text us at <a href="tel:' + esc(h.tel) + '">' + esc(h.phone) + '</a> and we’ll send you a new one.</p>' : '<p class="ez-lead">Ask the person who sent it for a new one.</p>') + '</div>';
 	}

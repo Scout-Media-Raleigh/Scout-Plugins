@@ -1,6 +1,7 @@
 /* Social center page (scout-social). Scout's Dashboard design branch (tools/admin-kit/DESIGN.md):
    light, system fonts, no web fonts, every value a --sh token. A small dashboard: what needs
-   them first, their calendar, the month's report, then tiles that open each part. Built for
+   them first, their calendar, the month's report, then tiles that open each part. On a phone it
+   stacks in one column; from 1000px a sidebar holds every part, like a dashboard. Built for
    every screen, fast especially on a phone. */
 
 * { box-sizing: border-box; }
@@ -60,10 +61,45 @@ button.ez-row:hover .ez-row-go { text-decoration: underline; }
 .ez-thumb img { width: 100%; height: 100%; object-fit: cover; }
 .ez-thumb-text { font-size: 13px; font-weight: 600; color: var(--sh-text-2); text-align: center; padding: 4px; line-height: 1.2; border: 2px dashed var(--sh-border-strong); background: none; }
 
-/* Home: needs and the calendar, then the report and tiles. Two columns on a wide screen; on a phone, one, in that order */
+/* Home: needs and the calendar, then the report and tiles. Two columns beside the sidebar on a wide screen; on a phone, one, in that order */
 .ez-dash { display: grid; gap: var(--sh-space-4); }
 .ez-main, .ez-side { display: grid; gap: var(--sh-space-4); align-content: start; min-width: 0; }
-@media (min-width: 1000px) { .ez-dash { grid-template-columns: minmax(0, 1.75fr) minmax(300px, 1fr); align-items: start; } }
+@media (min-width: 1240px) { .ez-dash { grid-template-columns: minmax(0, 1.75fr) minmax(300px, 1fr); align-items: start; } }
+
+/* Read aloud, not shown */
+.ez-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
+
+/* The sidebar: hidden on a phone, where home's tiles and Back do its job */
+.ez-sb { display: none; }
+@media (min-width: 1000px) {
+	body { padding: 0; }
+	.ez-app { min-height: 100vh; }
+	.ez-app:not(.has-sb) { padding: var(--sh-space-6) var(--sh-space-6) var(--sh-space-10); }
+	/* The panel's white runs the full page height, while the sidebar itself stays in view as they scroll */
+	.ez-app.has-sb { display: grid; grid-template-columns: 256px minmax(0, 1fr); align-items: start; background: linear-gradient(90deg, var(--sh-surface) 0 255px, var(--sh-border) 255px 256px, transparent 256px); }
+	.has-sb .ez-sb { display: block; position: sticky; top: 0; height: 100vh; overflow-y: auto; }
+	.has-sb > .ez { width: 100%; max-width: calc(860px + 2 * var(--sh-space-8)); padding: var(--sh-space-6) var(--sh-space-8) var(--sh-space-10); }
+	.has-sb > .ez.is-wide { max-width: calc(1180px + 2 * var(--sh-space-8)); }
+	/* The sidebar carries the name, help and the way back to each part */
+	.has-sb .ez-head, .has-sb .ez > .ez-help { display: none; }
+	/* The talk-to-type tip is for a phone keyboard */
+	.has-sb .ez-hint { display: none; }
+	.has-sb .ez.is-top > .ez-bar:first-child { display: none; }
+}
+.ez-sb-in { display: flex; flex-direction: column; gap: var(--sh-space-5); min-height: 100%; padding: var(--sh-space-6) var(--sh-space-4) var(--sh-space-5); }
+.ez-sb-brand { display: grid; gap: 4px; padding: 0 var(--sh-space-3); }
+.ez-sb-logo { height: 44px; width: auto; max-width: 200px; object-fit: contain; object-position: left center; }
+.ez-sb-name { font-weight: 600; font-size: 19px; line-height: 1.25; letter-spacing: -0.01em; }
+.ez-sb-sub { font-size: 14px; font-weight: 600; color: var(--sh-text-2); }
+.ez-sb-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.ez-sb-item { position: relative; width: 100%; display: flex; align-items: center; gap: var(--sh-space-3); min-height: 48px; padding: 0 var(--sh-space-3) 0 var(--sh-space-4); border: 0; border-radius: var(--sh-r-control); background: none; color: var(--sh-text-2); font-size: 16px; font-weight: 600; text-align: left; cursor: pointer; transition: background-color var(--sh-dur) var(--sh-ease); }
+.ez-sb-item:hover { background: var(--sh-surface-2); color: var(--sh-text); }
+.ez-sb-item[aria-current="page"] { background: var(--sh-surface-2); color: var(--sh-text); }
+.ez-sb-item[aria-current="page"]::before { content: ""; position: absolute; left: 4px; top: 12px; bottom: 12px; width: 3px; border-radius: 2px; background: var(--sh-accent); }
+.ez-sb-item:disabled { opacity: .5; cursor: default; }
+.ez-badge { margin-left: auto; min-width: 24px; height: 24px; padding: 0 7px; border-radius: var(--sh-r-pill); background: var(--sh-accent-fill); color: var(--sh-on-accent); font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; display: grid; place-items: center; }
+.ez-sb-help { margin-top: auto; padding: var(--sh-space-4) var(--sh-space-3) 0; border-top: 1px solid var(--sh-border); font-size: 15px; color: var(--sh-text-2); }
+.ez-sb-help a { font-weight: 600; white-space: nowrap; }
 
 /* Home tiles: one per row, so three never leave one alone */
 .ez-tiles { display: grid; gap: var(--sh-space-3); }
@@ -172,6 +208,7 @@ textarea.ez-box:focus { border-color: var(--sh-accent); }
 .ez-pip.is-off i { height: 4px; background: var(--sh-text-3); border-radius: 2px; }
 .ez-pip.is-idea i { border: 2px solid var(--sh-text-2); border-radius: 50%; }
 @media (min-width: 760px) {
+	.ez-cal.is-full .ez-cell { min-height: 116px; }
 	.ez-cell { min-height: 92px; justify-items: stretch; padding: 6px; }
 	.ez-num { justify-self: start; }
 	.ez-pips { display: grid; justify-content: stretch; gap: 2px; }
@@ -241,4 +278,4 @@ textarea.ez-box:focus { border-color: var(--sh-accent); }
 	.ez-wk, .ez-grid { gap: 2px; }
 }
 @media (max-width: 360px) { .ez-seg-btn { font-size: 15px; padding: 0 6px; } }
-@media (prefers-reduced-motion: reduce) { .ez-btn, .ez-tile, .ez-progress span { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .ez-btn, .ez-tile, .ez-sb-item, .ez-progress span { transition: none; } }

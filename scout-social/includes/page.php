@@ -551,10 +551,13 @@ function scout_social_shell(): void {
 <script src="<?php echo esc_url( SCOUT_SOCIAL_URL . 'assets/center.js?ver=' . $ver ); ?>" defer></script>
 </head>
 <body>
-<main class="ez" id="ez" aria-live="polite">
-	<p class="ez-loading">Loading…</p>
-	<noscript><p class="ez-loading">This page needs JavaScript. Please turn it on and reload.</p></noscript>
-</main>
+<div class="ez-app" id="ez-app">
+	<nav class="ez-sb" id="ez-sb" aria-label="Social center" hidden></nav>
+	<main class="ez" id="ez" aria-live="polite">
+		<p class="ez-loading">Loading…</p>
+		<noscript><p class="ez-loading">This page needs JavaScript. Please turn it on and reload.</p></noscript>
+	</main>
+</div>
 </body>
 </html>
 	<?php
