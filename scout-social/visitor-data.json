@@ -1,0 +1,27 @@
+{
+  "plugin": "scout-social",
+  "items": [
+    {
+      "what": "Each reviewer's name and email, typed in by Scout, and when they last opened the page",
+      "where": "This site's database (the scout_social_reviewers option)",
+      "kept": "Until Scout removes the reviewer",
+      "shared": "Nobody. Step 2 sends answers to Scout's own Vista Social account, never the email address",
+      "when": "When Scout adds a reviewer on Social review setup"
+    },
+    {
+      "what": "Each answer: approve or ask for changes, the reviewer's note, their name and the time",
+      "where": "This site's database, with the post it answers",
+      "kept": "Until the post leaves the page, 30 days after it goes out",
+      "shared": "Scout's team. From step 2 the answer and note are passed to the post in Scout's Vista Social account",
+      "when": "When a reviewer presses Approve or sends a change request"
+    }
+  ],
+  "cookies": [
+    {
+      "name": "scout_social_review",
+      "why": "Keeps a reviewer signed in to the review page after they open their private link, so the link can drop out of the address bar. Set only on /social-review/, never on the rest of the site",
+      "lasts": "180 days, or until Scout makes the reviewer a new link"
+    }
+  ],
+  "notes": "Only the people Scout gives a private link to ever see the review page. It loads no tracking, no analytics and no fonts from other sites, and Google is told not to list it."
+}
