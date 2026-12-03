@@ -1,48 +1,82 @@
-# Scout Social Review
+# Scout Social Center
 
-A private page on the client's own site, **`/social-review/`**, where they look over the social
-posts Scout made for them and approve each one, or ask for changes, before it goes out. Built for
-a busy owner on a phone: one link, no password, plain words, three buttons.
+A private page on the client's own site, **`/social-center/`**, where they say yes to the social
+posts and month plans Scout made for them, send photos and videos, and ask for posts. It opens on
+what needs them, like a small dashboard, and every row clicks through to one clear choice. Built
+for a busy owner on a phone: one link, no password, plain words.
 
 Comes with **The Whole System**. Spec and build order: [`docs/social-review-spec.md`](../docs/social-review-spec.md).
-This is step 1: the page, the private links and an import. The Vista Social sync is step 2.
+The Vista Social sync is a later step; for now Scout imports posts and plans by file.
 
 ## What the reviewer sees
 
-- A line at the top: "4 posts are waiting on you. Please look them over by Friday, December 5."
-- **List** (the default, where approving happens), **Calendar** (a month grid for spotting gaps)
-  and **Campaigns** (one folder per campaign, "4 of 6 approved", and Approve all after a yes).
-  Posts outside a campaign sit in **Everyday posts**.
-- Each post reads like a sentence: "Goes on **Instagram** on **Friday, December 12 at 6:00 pm**."
-  The picture shows whole, at its own shape, and stories and reels sit in a tall phone frame.
-  Nothing is cropped, so they approve exactly what will post.
-- **Approve**, **Ask for changes** with a required note, or **Don't post this** with an optional
-  reason. The card then says what happened: "You approved this on Dec 3. It will post Dec 12."
-- A post changed after someone answered it comes back as "We updated this post. Please look again."
-- The next 60 days and the last 30. Status is always a word and a shape, never color alone.
+- **Home.** "Hi Name." and how much is waiting: "5 things need you. It takes about 3 minutes."
+  A **Needs you** card lists each post, plan and photo ask in date order, with **Start with the
+  first one**. Under it, four tiles: **Your posts**, **Your plans**, **Ask us for a post** and
+  **Send us photos**, each with a one-line status.
+- **A post.** "Here's a post for Instagram. It goes out on Friday, December 4." The whole picture
+  at its own shape, never cropped, and the words with it. **Yes, post it**, **Ask for a change**
+  (a note is required) or **Don't post it** (a reason is optional). A bar on top says "1 of 5",
+  with **Back** and **Skip for now**.
+- **A month plan.** "Here's our plan for January." The goal in a full sentence, then one row per
+  planned post with its day and idea. **Yes, looks good** or **Ask for a change**. Saying yes to a
+  plan says yes to the ideas; each finished post still waits for its own yes.
+- **A photo ask.** When a planned post needs a picture from them: "For a post on Friday, January
+  29, we need a photo of a winter wedding." **Send photos** or **I don't have one**.
+- **Sending photos and videos.** Pick from the phone, then two questions: are there people in
+  them, and is everyone OK being posted (a parent says yes for kids). "What are they from?" is
+  optional. A progress bar shows while they send.
+- **Ask us for a post.** A box, optional photos, and a list of what they asked for with where each
+  one stands ("We got it.", "We're working on it.", "Ready.", "Posted.", "We'll call you about
+  this one.") and **Ask how it's going** once a day.
+- After each answer the next thing that needs them opens (or home, when nothing does) with a
+  short note on top saying what happens next and an **Undo** button. Undo works until they move
+  on, and up to an hour later on the site's side. The phone's back button goes
+  back one screen and never leaves the page mid-send.
+- A call or text line with the help number is on every screen. Status is always a word and a
+  shape, never color alone. Every target is at least 44px.
 
 ## Who can open it
 
-- **Reviewers:** each one has a private link, `/social-review/?k=<key>`, made on Social review
+- **Reviewers:** each one has a private link, `/social-center/?k=<key>`, made on Social center
   setup. Only a hash of the key is stored, so a lost link is replaced, never shown again. The
-  first visit swaps the key for a cookie set only on `/social-review/`, and the key drops out of
+  first visit swaps the key for a cookie set only on `/social-center/`, and the key drops out of
   the address bar. **Make a new link** signs out every browser that used the old one.
 - **Links start off.** Until an operator turns reviewer links on for the site, only Scout can
   open the page. Turn them on when Joy says the work is ready to show.
-- **Scout's operators** who are signed in see the page as a preview. Their answers are saved
-  under their own name.
-- Anyone else gets "This link has expired. Ask Scout for a new one." and nothing else.
+- **Scout's operators** who are signed in see the page as a preview. Their answers change the page
+  and show in To do, and send no email.
+- Anyone else gets "This link has stopped working." with the help number, and nothing else.
 
 ## Setup (operators only)
 
-**Scout → Scout tools → Social review setup.** It opens on what needs doing: change requests
-first, then reviewers and the on switch, campaign goal lines, **Import posts** and **Remove every
-post** (for clearing samples). The screen is filed under Scout tools by its name (Site Standard
-rule 40).
+**Scout → Scout tools → Social center setup.** It opens on what needs doing (Site Standard rule 39):
+
+1. **New from the client:** every answer, request and upload since the last check, with **Done**
+   and **Mark all done**. Each one is also a row in **To do** for operators.
+2. **Their requests:** set where each one stands and add a word they will see.
+3. **Photos and videos they sent:** view, download or remove each one, with their people answer
+   and what it is from. Copy them into the client's files; they leave the site 90 days after
+   they arrive.
+4. **Copy notes for the client repo:** their words, dated, ready for the client repo's inputs or
+   critique log (content playbook 2.2).
+5. **Month plans**, **Reviewers** and the links switch, **Campaign goals**, **Import posts and
+   plans**, **Help number**, **Remove every post and plan**, and **Where this shows**.
+
+The screen is filed under Scout tools by its name (Site Standard rule 40).
+
+### Email
+
+One email per batch of client activity, sent 10 minutes after the last answer so a run of
+answers arrives together. It names the site, lists each answer with the client's words, and links
+to the setup screen. It goes to `team@scoutraleigh.com` on Scout-branded sites and to the site's
+admin email on white-label sites. Set `SCOUT_SOCIAL_NOTIFY` in `wp-config.php`, or use the
+`scout_social_notify_to` filter, to send it somewhere else. Preview answers send no email.
 
 ### Import format
 
-Upload `posts.json`, or a `.zip` with `posts.json` at the top and the pictures beside it.
+Upload `posts.json`, or a `.zip` with `posts.json` at the top and the pictures beside it. It can
+hold posts, month plans or both.
 
 ```json
 {
@@ -61,11 +95,26 @@ Upload `posts.json`, or a `.zip` with `posts.json` at the top and the pictures b
       "review_by": "2026-12-05",
       "campaign": "Holiday parties"
     }
+  ],
+  "plan": [
+    {
+      "month": "2027-01",
+      "goal": "The goal is to help engaged couples find their date with us.",
+      "status": "ready",
+      "review_by": "2026-12-11",
+      "posts": [
+        { "date": "2027-01-08", "what": "The ballroom empty, then full", "photo": "ballroom.webp", "network": "instagram" },
+        { "date": "2027-01-29", "what": "A winter wedding", "need": "a winter wedding" }
+      ]
+    }
   ]
 }
 ```
 
+Posts:
+
 - `id`: the post's Vista id, or any short id of your own. Import the same id again to update it.
+  If someone had answered it, it goes back to them marked as changed.
 - `network`: `instagram`, `facebook`, `google`, `linkedin`, `tiktok`, `youtube`, `pinterest`,
   `threads` or `x`. `type`: `post`, `story`, `reel`, `video` or `carousel`.
 - `media`: file names from the zip, or `https://` links. JPG, PNG, WebP, GIF, MP4, MOV or WebM,
@@ -74,14 +123,42 @@ Upload `posts.json`, or a `.zip` with `posts.json` at the top and the pictures b
 - `review_by`: optional. Left out, it is 5 days before the post goes out.
 - `campaign`: optional. Goals can also be typed on the setup screen.
 
+Plans:
+
+- `month`: `YYYY-MM`. One plan per month; import the same month again to update it.
+- `goal`: one full sentence. `status`: `ready` (they are asked) or `planning` (shown as "We're
+  still making it", not asked). `note`: optional, shown while planning.
+- `review_by`: optional. Left out, it is 20 days before the month starts.
+- `posts`: one row per planned post. `date`, `what` (a short idea, no full stop), and optional
+  `photo` (a picture from the zip or a link), `network`, and `need` (what photo you need from
+  them, which turns the row into a photo ask).
+
+## Photos and videos they send
+
+- Each file is checked by what is inside it, not its name: JPG, PNG, WebP, GIF, MP4, MOV or WebM,
+  up to 200 MB or the host's upload limit, whichever is smaller. 80 files an hour per reviewer.
+- **Location is taken out when it arrives.** Photos lose their EXIF, XMP and text blocks (JPEGs
+  are turned upright first). Videos have their GPS location written over with zeros.
+- They are kept in `uploads/scout-social/in/` under random names, with an empty `index.php` and an
+  Apache deny rule. On hosts that serve files without reading `.htaccess` (Nginx), the random
+  names are what keep them private, so never link to that folder. Scout downloads them through
+  the setup screen, which checks the operator.
+- Unsent drafts leave after a day. Sent files leave 90 days after they arrive.
+- Phones: iPhone Safari turns HEIC photos into JPEG when they are picked here, so location
+  stripping works. A HEIC file sent from a computer is refused and counted as "didn't send".
+
 ## Where the data lives
 
-- Posts are private `scout_social_post` items: no screen of their own, no address, never in
-  search or the sitemap. Scout Core's Change log is paused while they are written.
-- Pictures are copied into `uploads/scout-social/` under random names.
-- A daily check removes posts, with their pictures, 30 days after they go out.
-- Deleting the plugin removes every post, picture, reviewer and setting.
-- Hook: `scout_social_answered( $post_id, $what, $note, $who )` fires after each answer.
+- Posts, plans, requests and sent files are private items (`scout_social_post`,
+  `scout_social_plan`, `scout_social_ask`, `scout_social_file`): no screen of their own, no
+  address, never in search or the sitemap. Scout Core's Change log is paused while they are
+  written.
+- Activity for To do and the email is the `scout_social_events` option, capped at 400 lines.
+- A daily check removes posts with their pictures 30 days after they go out, plans 30 days after
+  their month ends, and requests, sent files and finished activity after 90 days.
+- Deleting the plugin removes every post, plan, request, answer, picture, sent file, reviewer
+  and setting.
+- Hook: `scout_social_answered( $post_id, $what, $note, $who )` fires after each answer to a post.
 
 ## What this feature needs from the theme
 
@@ -89,21 +166,23 @@ Upload `posts.json`, or a `.zip` with `posts.json` at the top and the pictures b
   Scout's Dashboard design branch (`tools/admin-kit/DESIGN.md`), with the tokens read from this
   plugin's copy of the admin kit, and the business name and logo (Scout Core's Business info and
   DESIGN.md logo, else the custom logo, else the site icon).
-- **Where it lands:** its own address, `/social-review/`. Nothing is added to other pages.
+- **Where it lands:** its own address, `/social-center/`. Nothing is added to other pages.
 
 <!-- visitor-data:start -->
 ## Visitor data
 
 | What | Where it is kept | How long | Shared with |
 |---|---|---|---|
-| Each reviewer's name and email, typed in by Scout, and when they last opened the page (When Scout adds a reviewer on Social review setup) | This site's database (the scout_social_reviewers option) | Until Scout removes the reviewer | Nobody. Step 2 sends answers to Scout's own Vista Social account, never the email address |
-| Each answer: approve or ask for changes, the reviewer's note, their name and the time (When a reviewer presses Approve or sends a change request) | This site's database, with the post it answers | Until the post leaves the page, 30 days after it goes out | Scout's team. From step 2 the answer and note are passed to the post in Scout's Vista Social account |
+| Each reviewer's name and email, typed in by Scout, and when they last opened the page (When Scout adds a reviewer on Social center setup) | This site's database (the scout_social_reviewers option) | Until Scout removes the reviewer | Nobody. The email address never leaves the site |
+| Each answer to a post or a month plan (yes, a change, don't post it, or no photo), the reviewer's note, their name and the time (When a reviewer answers a post or plan) | This site's database, with the post or plan it answers, and in the Social center's activity list | With the post until it leaves the page, 30 days after it goes out. A plan leaves 30 days after its month ends. The line in the activity list leaves 90 days after the answer, once Scout marks it done | Scout's team: one email per batch of answers, and a row in the site's To do list for Scout's operators |
+| Requests for a post: the words the reviewer types, their name, the time, Scout's status and any word Scout adds back (When a reviewer asks for a post or asks how a request is going) | This site's database | 90 days after it was asked | Scout's team, by email and in To do |
+| Photos and videos the reviewer sends, with their answers about whether there are people in them and whether everyone is OK being posted, and what the photos are from (When a reviewer sends photos or videos) | A private folder on this site (uploads/scout-social/in) under random file names. Location data is taken out of every photo and video when it arrives | 90 days after it arrives, then deleted from the site. Scout copies the ones it needs into the client's own files first | Scout's team. Photos with people who are not cleared are never posted with those people in them |
 
 | Cookie | Why | How long |
 |---|---|---|
-| `scout_social_review` | Keeps a reviewer signed in to the review page after they open their private link, so the link can drop out of the address bar. Set only on /social-review/, never on the rest of the site | 180 days, or until Scout makes the reviewer a new link |
+| `scout_social_center` | Keeps a reviewer signed in to the Social center after they open their private link, so the link can drop out of the address bar. Set only on /social-center/, never on the rest of the site | 180 days, or until Scout makes the reviewer a new link |
 
-Only the people Scout gives a private link to ever see the review page. It loads no tracking, no analytics and no fonts from other sites, and Google is told not to list it.
+Only the people Scout gives a private link to ever see the Social center. It loads no tracking, no analytics and no fonts from other sites, and Google is told not to list it.
 
 Source: `visitor-data.json`. Edit that file, then run `php tools/visitor-data.php`.
 <!-- visitor-data:end -->

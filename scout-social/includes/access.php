@@ -1,8 +1,8 @@
 <?php
 /**
- * Who may see the review page: reviewers with a private link, and Scout's operators.
+ * Who may see the Social center: reviewers with a private link, and Scout's operators.
  *
- * Each reviewer has a name, an email and a private link, /social-review/?k=<key>. Only a
+ * Each reviewer has a name, an email and a private link, /social-center/?k=<key>. Only a
  * hash of the key is stored, so a lost link can only be replaced, never shown again. The
  * page swaps the key for a cookie on the first visit and drops it from the address bar.
  * Making a new link changes the reviewer's "ver", which also signs out every browser that
@@ -19,7 +19,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 const SCOUT_SOCIAL_REVIEWERS = 'scout_social_reviewers';
-const SCOUT_SOCIAL_COOKIE    = 'scout_social_review';
+const SCOUT_SOCIAL_COOKIE    = 'scout_social_center';
 /** How long a browser stays signed in to the page after its last visit. */
 const SCOUT_SOCIAL_COOKIE_DAYS = 180;
 

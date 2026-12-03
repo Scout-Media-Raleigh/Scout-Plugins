@@ -1,4 +1,4 @@
-# Social Review: spec (2026-11-24, step 1 approved 2026-12-03)
+# Social center (first called Social review): spec (2026-11-24, step 1 approved 2026-12-03)
 
 A private page on each client's own website where the client looks over the social posts we made
 for them and approves them, or asks for changes, before they go out. Built for busy owners on a
@@ -7,7 +7,9 @@ phone: one link, no password, plain words, three buttons.
 Status: Joy said go on step 1 on 2026-12-03. Step 1 ships as `scout-social` 0.1.0, tested on a
 local install with every Scout plugin. The same day Joy widened the goal to a social center (see
 below), then asked for step 2 to show the client's social plan for the next few months, with
-approvals, notes, uploads and requests (see "Step 2"). Step 2 is a mockup waiting on Joy.
+approvals, notes, uploads and requests (see "Step 2"). Step 2 and the dashboard client view are
+built as `scout-social` 0.2.0, named the **Social center** at `/social-center/`, tested on a local
+install and not released (merging to `main` releases it to every client site).
 
 ## Why
 
@@ -29,83 +31,99 @@ approvals, notes, uploads and requests (see "Step 2"). Step 2 is a mockup waitin
 | Pilot | **The first client to pilot it.** One site per brand, so a multi-brand owner gets one page per brand. |
 | Reminder emails (Joy, 2026-12-03) | **From Scout, team@scoutraleigh.com, in Scout's branding.** The ask comes from us, and replies land in our inbox. |
 | How far reviewers see (Joy, 2026-12-03) | **The next 60 days, plus the last 30.** Older posts leave the page, which matches pictures being deleted 30 days after a post goes out. |
-| Client view (Joy, 2026-12-03) | **One question per screen, for someone who has never used a website.** Joy asked to "dummy proof it" and make it "extremely child friendly/old person friendly". See "Client view" below. It replaces the client-facing parts of "What the client sees" and step 2's four-part switch. Campaigns and Approve all stay on Scout's side only. |
+| Client view (Joy, 2026-12-03) | **A dashboard they click through, clear about what needs them.** First "dummy proof it" (one question per screen), then, the same day, "make it more dashboard-y... make it click through able, just make it clear what they need to do". See "Client view" below. It replaces the client-facing parts of "What the client sees" and step 2's four-part switch. Campaigns and Approve all stay on Scout's side only. |
 
 ## The plugin
 
-- Slug `scout-social`, name **Social review**. Its own plugin and release, self-updating like the
-  others. Requires `scout-build` (for To do, the Site log and the keys).
+- Slug `scout-social`, name **Social center** (Social review until 0.2.0). Its own plugin and
+  release, self-updating like the others. Requires `scout-build` (for To do, the Site log and the keys).
 - Catalog: tier `whole`, summary "See the social posts we made for you, and approve them before
   they go out."
 - Dashboard: lives in **To do** (it is waiting on a person). Home shows "3 posts waiting on you"
-  when there are any. Operators get a **Social review** screen under Scout tools for settings and
-  reviewers.
+  when there are any. Operators get a **Social center setup** screen under Scout tools for
+  settings and reviewers.
 
-## Client view: one question at a time (Joy, 2026-12-03)
+## Client view: a dashboard they click through (Joy, 2026-12-03, built in 0.2.0)
 
-Joy, on the step 2 mockup: "can we rethink this and dummy proof it... it needs to be extremely
-child friendly/old person friendly", then "the client view of it". Scout's side (To do, emails,
-the operator screen, the sync) does not change. Clickable mockup: Scout-Internal
-`ops/social-review/README.md`.
+How we got here, in Joy's words the same day:
 
-**Home.** Their logo, "Hi Pat.", what needs them and how long it takes ("We need your OK on 4
-things. It takes about 2 minutes."), and one big **Start** button. Under it, four plain buttons:
-**Ask us for a post**, **Send us photos**, **See what's coming up**, **Call or text us**. When
-nothing waits: a big check and "You're all set. Nothing needs you right now."
+1. On the step 2 mockup: "can we rethink this and dummy proof it... it needs to be extremely
+   child friendly/old person friendly", then "the client view of it". That became a one
+   question per screen flow (mockup v2), and Joy said "that looks pretty good".
+2. While it was being built: "we can make this a bit less dummy proof... make it more
+   dashboard-y... make it click through able, just make it clear what they need to do".
 
-**Start** walks through everything waiting, soonest first, one per screen, with "1 of 4" and a
-progress bar:
+**The rule it became:** open on what needs them, make every row and tile clickable, and keep one
+clear choice per screen once they click in. The page is a small dashboard first and a guided flow
+second. Scout's side (To do, emails, the operator screen, the sync) does not change.
+
+**Home.** Their business name at the top, "Hi Pat.", and what needs them with a time ("5 things
+need you. It takes about 3 minutes."). A **Needs you** card lists each waiting post, plan and photo
+ask in date order (picture, what it is, when it goes out) with **Start with the first one**. Under
+it, four tiles, two across on a computer and one across on a phone:
+
+- **Your posts:** "8 posts coming up. 5 need you."
+- **Your plans:** "January needs you. February: we're still making it."
+- **Ask us for a post:** "Tell us what to post about." or how many they asked for.
+- **Send us photos:** "Originals from your phone are best." or how many they sent.
+
+When nothing waits, the Needs you card says so with a check, and the tiles stay.
+
+**Clicking in.** Each row opens one screen with **Back**, "1 of 5" and **Skip for now**:
 
 - **A post:** "Here's a post for Instagram. It goes out on Friday, December 4." The picture,
-  whole. "The words with it:" and the caption. "Can we post it?" **Yes, post it** or **No**. After
-  No: "OK. What should we do?" **Change something** (a box: "What should we change?") or
-  **Don't post it** ("Want to tell us why? You can skip this.").
-- **A month's plan:** "Here's our plan for January." The goal in one sentence and each planned post
-  as a picture, a date and a few words ("Photo needed" where we need one). "You'll still see each
-  post before it goes out." **Yes, looks good** or **No, change something**.
+  whole, and "The words with it". "Can we post it?" **Yes, post it**, **Ask for a change** (opens
+  a box, a note is required) or **Don't post it** (opens a box, a reason is optional).
+- **A month's plan:** "Here's our plan for January." The goal sentence and a row per planned post
+  (picture or "Photo needed", day, idea), with "Send us a photo for this one" on rows that need
+  one. "You'll still see each post before it goes out." **Yes, looks good** or **Ask for a
+  change**.
 - **A photo we need:** "Can you send us a photo? For a post on Friday, January 29, we need a photo
-  of a winter wedding." **Yes, send photos** or **I don't have one**.
-- After every answer a thank-you screen says what happens next ("We'll post it on Friday,
-  December 4.") with **Next** and **Oops, take that back**. After five answers it offers a break:
-  **Keep going** or **Stop for now**. At the end: "All done. Thank you." and "To come back, tap the
-  same link in your text."
+  of a winter wedding." **Send photos** or **I don't have one**.
+- After every answer the next thing that needs them opens, with a note on top saying what happens
+  next ("Thank you. We'll post it on Friday, December 4.") and **Undo**. When nothing is left it
+  goes home.
 
-**Send us photos:** Choose photos, see them, then "Are there people in these photos?" (No people /
-Yes). If yes: "Is everyone OK being posted online? If there are kids, a parent has to say yes."
-(Yes, everyone is OK / No, or I'm not sure). Then "What are they from?" (can skip). "Not sure"
-keeps the photos and marks the people in them not to be posted. A file over the host's upload
-limit says "That video is too big to send here. Call us and we'll help you send it."
+**Your posts** lists every post from the last 30 days to the next 60 with a word and a mark ("Needs
+you", "✓ You said yes", "We're changing it", "✗ Not posting"); an answered post shows what they
+said and "Changed your mind? Call or text us." **Your plans** shows each month with its state.
+
+**Send us photos:** choose photos, see them, then "Are there people in them?" (No people / Yes,
+there are people). If yes: "Is everyone OK being posted online? If there are kids, a parent has
+to say yes." (Yes, everyone is OK / No, or I'm not sure). Then "What are they from?" (can skip). A
+progress bar shows while they send. "Not sure" keeps the photos and marks the people in them not
+to be posted. A file that is not a photo or video is left out with a note, and one over the
+host's limit says "One of those is too big to send here. Call or text us and we'll help you send
+it."
 
 **Ask us for a post:** one box, "What should we post about?", with the date in their own words
-("Our Valentine's dinner, before February 14"), then "Do you have photos for it?". No date picker
-and no channel checkboxes: Scout picks where it goes and asks by phone or text if anything is
-unclear.
-
-**See what's coming up:** their posts with a plain status ("Waiting for your OK", "You said yes",
-"We're changing it", "Not posting"), each month of the plan, and the things they asked for with
-**Ask how it's going**.
+("Our Valentine's dinner, before February 14"), optional photos, then the list of what they asked
+for with where each stands and **Ask how it's going** (once a day). No date picker and no channel
+checkboxes: Scout picks where it goes and asks by phone or text if anything is unclear.
 
 **Rules for every screen:**
 
-1. One question per screen, two big choices, the main one first. A third choice only comes one
-   screen later.
-2. Words say what happens: "Yes, post it", "Send us photos". No "approve", "upload", "request",
+1. Open on what needs them. Every row and tile is a button to its own screen.
+2. One clear choice per screen once they click in, the main one first and filled.
+3. Words say what happens: "Yes, post it", "Send us photos". No "approve", "upload", "request",
    "campaign", "files", "submit" or Vista words.
-3. 20px words, 30px questions, full-width 64px buttons, no small grey text, no uppercase labels.
-4. **Back** at the top and "Stuck? Call or text us" with Scout's number at the foot of every
-   screen. The phone's own back button goes back one screen and never leaves the page.
-5. Every new screen starts at the top, with its question focused for screen readers.
-6. Text boxes say "You can type, or tap the microphone on your keyboard and just say it." An empty
+4. 17px body, big rows and buttons (44px or more), no uppercase labels.
+5. **Back** at the top and "Stuck? Call or text us" with the help number at the foot of every
+   screen. The phone's own back button goes back one screen and never leaves the page mid-send.
+6. Every new screen starts at the top, with its heading focused for screen readers.
+7. Text boxes carry "Tip: tap the microphone on your keyboard to talk instead of type." An empty
    Send gets a calm nudge, never a red error. Typing is kept if they go back.
-7. Status is a word and a mark (✓, ✗), never color alone.
+8. Status is a word and a mark (✓, ✗), never color alone.
 
 **Gone from the client's view:** List, Calendar and Campaigns, the filter, Approve all, step 2's
 Plan, Posts, Requests and Files switch, date pickers, checkboxes, drop-downs and the link box.
+Campaigns and Approve all stay on Scout's side only.
 
-**Build note.** Step 1 (0.1.0) is not released, so its client page (`review.js`, `review.css`)
-is rewritten to this flow before the first release and no client ever sees the old one. The
-server side stays: storage, the import, the private link and cookie, and the answer endpoint, with
-new actions for plan answers, photo asks, requests and uploads.
+**Build note.** Step 1 (0.1.0) was never released, so its client page (`review.js`,
+`review.css`) was replaced by `center.js` and `center.css` before the first release, and no
+client ever sees the old one. The server side stays: storage, the import, the private link and
+cookie, and the answer endpoint, with new actions for plan answers, photo asks, requests, uploads
+and undo.
 
 ## What the client sees
 
@@ -312,18 +330,18 @@ shape, the Dashboard branch, the client's logo at the top at its own shape (wide
 included). Utility headings ("Your requests", "What you've sent") are fine; each part opens on a
 full-sentence line.
 
-**Open for step 2 (Joy):** the page's name and address (proposed: Social center at
-`/social-center/`, decided before the first release so the address never changes; `/social/`
-could clash with a venue's social events page), where uploads end up (proposed: copied to the
-client's files with Scout by the sync routine, then cleared from the site after 90 days), and the
-no-answer rule above.
+**Step 2 picks (proposed on the Scout Desk card 2026-12-03, built that way in 0.2.0; Joy can
+still change them before the first release):** the page is the **Social center** at
+`/social-center/` (`/social/` could clash with a venue's social events page); uploads are copied
+to the client's files with Scout by the sync routine, then leave the site 90 days after they
+arrive; a plan nobody answers by its date: we keep going, and each post still needs its own yes.
 
 ## Build order
 
 1. **Page with sample posts** (no sync): the three views, the card, the buttons, the access link.
    Joy reviews it with real holiday posts loaded by hand. Done 2026-12-03 (0.1.0).
-2. **Plan, requests and files** (step 2 above), on the same page. Mockup first, then code after
-   Joy approves it.
+2. **Plan, requests and files** (step 2 above), on the same page, with the dashboard client view.
+   Built 2026-12-03 (0.2.0), tested on a local install, not released.
 3. **Sync endpoints and keys**, then the Scout routine (listed in `Scout-Internal/ops/routines.md`).
 4. **Reminders, To do and Home counts, Site log lines.**
 5. **Pilot** on one client's staging site, then live.

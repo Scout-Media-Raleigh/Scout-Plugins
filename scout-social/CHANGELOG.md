@@ -1,6 +1,45 @@
 # Changelog
 
-All notable changes to Scout Social Review.
+All notable changes to Scout Social Center (Scout Social Review before 0.2.0).
+
+## 0.2.0 (2026-12-03)
+
+Step 2 of the spec (`docs/social-review-spec.md`): the client's plan, requests and files, and the
+client view as a dashboard they click through (Joy, 2026-12-03: "make it more dashboard-y... make
+it click through able, just make it clear what they need to do").
+
+- **Renamed to the Social center, at `/social-center/`.** The 0.1.0 page at `/social-review/` was
+  never released, so nothing redirects. The sign-in cookie is now `scout_social_center`.
+- **Home opens on what needs them.** "Hi Name." and "5 things need you. It takes about 3
+  minutes.", then a Needs you card listing each post, plan and photo ask in date order with
+  Start with the first one, then four tiles: Your posts, Your plans, Ask us for a post, Send us
+  photos. Rows and tiles click through to one screen each, with Back, "1 of 5" and Skip for now.
+- **Posts:** Yes, post it; Ask for a change (note required); Don't post it (reason optional).
+  After each answer the next item opens with a note saying what happens next and an Undo button.
+  Posts already past their day leave the queue; Scout picks a new day.
+- **Month plans:** import a plan per month (a goal sentence and a row per planned post). They say
+  Yes, looks good or Ask for a change. A plan still being made shows as "We're still making it"
+  and asks nothing. A plan nobody answers by its date: we keep going, and each post still needs
+  its own yes.
+- **Photo asks:** a planned post can name the photo it needs from them. They send photos or say
+  they don't have one.
+- **Send us photos and videos:** picked from the phone, sent one at a time with a progress bar,
+  checked by what is inside, up to 200 MB or the host's limit. Two questions travel with them:
+  are there people in them, and is everyone OK being posted. **Location is taken out of every
+  photo and video when it arrives.** Files leave the site 90 days after they arrive.
+- **Ask us for a post:** a box, optional photos, and a list of what they asked for with where
+  each one stands and Ask how it's going (once a day).
+- **Scout hears about it:** each answer, request and upload is a To do row for operators and goes
+  out in one email per batch (10 minutes after the last answer), naming the site, to
+  team@scoutraleigh.com on Scout sites or the admin email on white-label sites
+  (`SCOUT_SOCIAL_NOTIFY` to change it). Preview answers send no email.
+- **Social center setup** opens on New from the client (Done, Mark all done), then their
+  requests (status and a word back), photos and videos they sent (view, download, remove), Copy
+  notes for the client repo, month plans, reviewers, campaign goals, import posts and plans, the
+  help number and Remove every post and plan.
+- **Help on every screen:** "Stuck? Call or text us at" the help number (Scout's number on Scout
+  sites; set per site under Help number).
+- Deleting the plugin now also removes plans, requests, sent files and the activity list.
 
 ## 0.1.0 (2026-12-03)
 

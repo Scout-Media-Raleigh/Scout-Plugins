@@ -1,7 +1,7 @@
 <?php
 /**
- * Where Social review keeps its posts, answers, campaigns and settings, and the one
- * function that adds or updates a post (used by the import now and by the sync in step 2).
+ * Where the Social center keeps its posts, answers, campaigns and settings, and the one
+ * function that adds or updates a post (used by the import now and by the sync later).
  *
  * A post is a private `scout_social_post` with its caption in post_content and the rest in
  * meta. Pictures live in uploads/scout-social/ under random names and go away 30 days after
@@ -49,7 +49,7 @@ function scout_social_register_type(): void {
 	register_post_type(
 		SCOUT_SOCIAL_TYPE,
 		array(
-			'label'               => 'Social posts for review',
+			'label'               => 'Social posts',
 			'public'              => false,
 			'publicly_queryable'  => false,
 			'exclude_from_search' => true,
@@ -62,7 +62,11 @@ function scout_social_register_type(): void {
 	);
 }
 
-/** Settings: links_on (reviewer links work), campaigns (name => goal line), updated_at. */
+/**
+ * Settings: links_on (reviewer links work), campaigns (name => goal line, Scout's side only),
+ * updated_at, and help_phone (the number at the foot of every screen: Scout's, unless a
+ * white-label site sets its own).
+ */
 function scout_social_settings(): array {
 	$s = get_option( SCOUT_SOCIAL_SETTINGS, array() );
 	$s = is_array( $s ) ? $s : array();
@@ -70,7 +74,16 @@ function scout_social_settings(): array {
 		'links_on'   => ! empty( $s['links_on'] ),
 		'campaigns'  => isset( $s['campaigns'] ) && is_array( $s['campaigns'] ) ? $s['campaigns'] : array(),
 		'updated_at' => (int) ( $s['updated_at'] ?? 0 ),
+		'help_phone' => isset( $s['help_phone'] ) ? (string) $s['help_phone'] : ( Scout_Admin_UI::branded() ? '(984) 325-9661' : '' ),
 	);
+}
+
+/** The help line's number as shown and as a tel: link. */
+function scout_social_help(): array {
+	$shown  = scout_social_settings()['help_phone'];
+	$digits = preg_replace( '/\D/', '', $shown );
+	$tel    = 10 === strlen( $digits ) ? '+1' . $digits : ( '' !== $digits ? '+' . $digits : '' );
+	return array( 'phone' => $shown, 'tel' => $tel );
 }
 
 function scout_social_save_settings( array $s ): void {
@@ -360,6 +373,27 @@ function scout_social_answer( int $id, string $what, string $note, array $who ):
 	 * @param array  $who  Who answered.
 	 */
 	do_action( 'scout_social_answered', $id, $what, $note, $who );
+	return true;
+}
+
+/**
+ * "Oops, take that back": the reviewer's own answer, within the hour, goes back to waiting.
+ *
+ * @param array $who name, rid, via.
+ */
+function scout_social_post_undo( int $id, array $who ): bool {
+	if ( SCOUT_SOCIAL_TYPE !== get_post_type( $id ) ) {
+		return false;
+	}
+	$state   = (string) get_post_meta( $id, '_ss_state', true );
+	$answers = (array) get_post_meta( $id, '_ss_answers', true );
+	$last    = $answers ? (array) end( $answers ) : array();
+	if ( ! in_array( $state, array( 'approved', 'changes', 'skipped' ), true ) || ( $last['what'] ?? '' ) !== $state
+		|| ( $last['rid'] ?? '' ) !== (string) ( $who['rid'] ?? '' ) || time() - (int) ( $last['at'] ?? 0 ) > HOUR_IN_SECONDS ) {
+		return false;
+	}
+	update_post_meta( $id, '_ss_state', 'waiting' );
+	scout_social_note( $id, array( 'what' => 'undone', 'who' => (string) ( $who['name'] ?? '' ), 'rid' => (string) ( $who['rid'] ?? '' ) ) );
 	return true;
 }
 

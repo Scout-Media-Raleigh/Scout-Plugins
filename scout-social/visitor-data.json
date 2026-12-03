@@ -5,23 +5,37 @@
       "what": "Each reviewer's name and email, typed in by Scout, and when they last opened the page",
       "where": "This site's database (the scout_social_reviewers option)",
       "kept": "Until Scout removes the reviewer",
-      "shared": "Nobody. Step 2 sends answers to Scout's own Vista Social account, never the email address",
-      "when": "When Scout adds a reviewer on Social review setup"
+      "shared": "Nobody. The email address never leaves the site",
+      "when": "When Scout adds a reviewer on Social center setup"
     },
     {
-      "what": "Each answer: approve or ask for changes, the reviewer's note, their name and the time",
-      "where": "This site's database, with the post it answers",
-      "kept": "Until the post leaves the page, 30 days after it goes out",
-      "shared": "Scout's team. From step 2 the answer and note are passed to the post in Scout's Vista Social account",
-      "when": "When a reviewer presses Approve or sends a change request"
+      "what": "Each answer to a post or a month plan (yes, a change, don't post it, or no photo), the reviewer's note, their name and the time",
+      "where": "This site's database, with the post or plan it answers, and in the Social center's activity list",
+      "kept": "With the post until it leaves the page, 30 days after it goes out. A plan leaves 30 days after its month ends. The line in the activity list leaves 90 days after the answer, once Scout marks it done",
+      "shared": "Scout's team: one email per batch of answers, and a row in the site's To do list for Scout's operators",
+      "when": "When a reviewer answers a post or plan"
+    },
+    {
+      "what": "Requests for a post: the words the reviewer types, their name, the time, Scout's status and any word Scout adds back",
+      "where": "This site's database",
+      "kept": "90 days after it was asked",
+      "shared": "Scout's team, by email and in To do",
+      "when": "When a reviewer asks for a post or asks how a request is going"
+    },
+    {
+      "what": "Photos and videos the reviewer sends, with their answers about whether there are people in them and whether everyone is OK being posted, and what the photos are from",
+      "where": "A private folder on this site (uploads/scout-social/in) under random file names. Location data is taken out of every photo and video when it arrives",
+      "kept": "90 days after it arrives, then deleted from the site. Scout copies the ones it needs into the client's own files first",
+      "shared": "Scout's team. Photos with people who are not cleared are never posted with those people in them",
+      "when": "When a reviewer sends photos or videos"
     }
   ],
   "cookies": [
     {
-      "name": "scout_social_review",
-      "why": "Keeps a reviewer signed in to the review page after they open their private link, so the link can drop out of the address bar. Set only on /social-review/, never on the rest of the site",
+      "name": "scout_social_center",
+      "why": "Keeps a reviewer signed in to the Social center after they open their private link, so the link can drop out of the address bar. Set only on /social-center/, never on the rest of the site",
       "lasts": "180 days, or until Scout makes the reviewer a new link"
     }
   ],
-  "notes": "Only the people Scout gives a private link to ever see the review page. It loads no tracking, no analytics and no fonts from other sites, and Google is told not to list it."
+  "notes": "Only the people Scout gives a private link to ever see the Social center. It loads no tracking, no analytics and no fonts from other sites, and Google is told not to list it."
 }

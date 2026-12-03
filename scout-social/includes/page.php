@@ -1,11 +1,15 @@
 <?php
 /**
- * The review page at /social-review/.
+ * The client's page at /social-center/.
  *
  * GET returns the same small shell to everyone (no posts, no names), so a host's page cache
  * can never hand one person's page to another. The shell's script POSTs to the same address
- * with the X-Scout-Social header; the reply carries the posts only after the link or cookie
- * checks out. Answers are POSTs too. The page loads no theme, no tracking and no fonts.
+ * with the X-Scout-Social header; the reply carries their posts, plans and requests only after
+ * the link or cookie checks out. Answers, requests and photos are POSTs too. The page loads no
+ * theme, no tracking and no fonts.
+ *
+ * The client sees a small dashboard (spec, "Client view"): what needs them first, as a list of
+ * posts, month plans and photo asks, soonest first, then their posts, plans, requests and photos.
  *
  * @package Scout_Social
  */
@@ -14,7 +18,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-const SCOUT_SOCIAL_SLUG   = 'social-review';
+const SCOUT_SOCIAL_SLUG   = 'social-center';
 const SCOUT_SOCIAL_VAR    = 'scout_social';
 const SCOUT_SOCIAL_ROUTES = 'scout_social_routes';
 
@@ -141,6 +145,7 @@ function scout_social_card_data( WP_Post $p, string $today ): array {
 		'caption'  => (string) $p->post_content,
 		'media'    => $media,
 		'when'     => wp_date( 'l, F j', $at, $tz ) . ' at ' . wp_date( 'g:i a', $at, $tz ),
+		'day_text' => wp_date( 'l, F', $at, $tz ) . "\u{00a0}" . wp_date( 'j', $at, $tz ),
 		'short'    => wp_date( 'M j', $at, $tz ),
 		'day'      => wp_date( 'Y-m-d', $at, $tz ),
 		'time'     => wp_date( 'g:i a', $at, $tz ),
@@ -155,119 +160,353 @@ function scout_social_card_data( WP_Post $p, string $today ): array {
 	);
 }
 
-/** Everything the page needs for one viewer. */
-function scout_social_payload( array $viewer ): array {
-	$settings = scout_social_settings();
-	$today    = wp_date( 'Y-m-d' );
-	$posts    = array_map( static fn( $p ) => scout_social_card_data( $p, $today ), scout_social_window() );
+/** "a", or "an" before a vowel sound: "an Instagram story". */
+function scout_social_article( string $word ): string {
+	return preg_match( '/^[aeiou]/i', $word ) ? 'an' : 'a';
+}
 
-	$waiting = array_values( array_filter( $posts, static fn( $c ) => 'waiting' === $c['state'] ) );
-	usort( $waiting, static fn( $a, $b ) => strcmp( $a['by'], $b['by'] ) );
-	$n = count( $waiting );
-	$late = count( array_filter( $waiting, static fn( $c ) => $c['late'] ) );
-	if ( $n && $late ) {
-		// A date in the past reads as a scold, so the line asks for the soonest look instead.
-		if ( 1 === $n ) {
-			$lead = '1 post is waiting on you. It is past its review-by date, so please look at it soon.';
-		} elseif ( 1 === $late ) {
-			$lead = sprintf( '%d posts are waiting on you. One is past its review-by date, so please look at that one first.', $n );
-		} else {
-			$lead = sprintf( '%1$d posts are waiting on you. %2$d are past their review-by date, so please look at those first.', $n, $late );
-		}
-	} elseif ( $n ) {
-		$lead = sprintf(
-			'%1$d %2$s waiting on you. Please look %3$s over by %4$s.',
-			$n,
-			1 === $n ? 'post is' : 'posts are',
-			1 === $n ? 'it' : 'them',
-			$waiting[0]['by_text']
-		);
-	} else {
-		$lead = 'You’re all caught up. New posts show up here when they’re ready.';
-	}
+/** How one post is named on the page and in Scout's To do: title, and "the Instagram post for Friday, December 4". */
+function scout_social_post_words( array $c, string $kind ): array {
+	$net  = preg_replace( '/ (story|reel)$/', '', $c['network'] );
+	$day  = $c['day_text'];
+	$tall = in_array( $kind, array( 'story', 'reel' ), true );
+	$what = $tall ? $kind : ( 'video' === $kind ? 'video' : 'post' );
+	return array(
+		'title' => $tall ? 'Here’s ' . scout_social_article( $net ) . ' ' . $net . ' ' . $kind . '.' : 'Here’s ' . scout_social_article( $what ) . ' ' . $what . ' for ' . $net . '.',
+		'name'  => $net . ' ' . $what,
+		'label' => 'the ' . $net . ' ' . $what . ' for ' . $day,
+	);
+}
 
-	$camps = array();
+/** The viewer's first name, for "Hi Pat." */
+function scout_social_first_name( string $name ): string {
+	$name = trim( $name );
+	return '' === $name ? '' : (string) strtok( $name, ' ' );
+}
+
+/**
+ * Everything waiting on the client, soonest first: posts, month plans and photo asks.
+ * Each has a key the page sends back: post-12, plan-34, need-34-ab12cd34.
+ */
+function scout_social_queue( array $posts, array $plans ): array {
+	$q     = array();
+	$order = array( 'post' => 0, 'plan' => 1, 'need' => 2 );
 	foreach ( $posts as $c ) {
-		$name = '' !== $c['campaign'] ? $c['campaign'] : 'Everyday posts';
-		if ( ! isset( $camps[ $name ] ) ) {
-			$camps[ $name ] = array(
-				'name'  => $name,
-				'goal'  => '' !== $c['campaign'] ? (string) ( $settings['campaigns'][ $c['campaign'] ] ?? '' ) : 'Posts that are not part of a campaign.',
-				'first' => $c['short'],
-				'last'  => $c['short'],
-				'key'   => $c['campaign'],
-				'ids'   => array(),
+		// A post whose time passed without a yes did not go out; Scout picks a new day, so it is not asked about.
+		if ( 'waiting' !== $c['state'] || $c['past'] ) {
+			continue;
+		}
+		$q[] = array(
+			'key'     => 'post-' . $c['id'],
+			'kind'    => 'post',
+			'title'   => $c['title'],
+			'name'    => $c['name'],
+			'label'   => $c['label'],
+			'when'    => $c['day_text'],
+			'today'   => $c['day'] === wp_date( 'Y-m-d' ),
+			'past'    => $c['past'],
+			'media'   => $c['media'],
+			'tall'    => 'tall' === $c['shape'],
+			'words'   => $c['caption'],
+			'updated' => $c['updated'],
+			'by'      => $c['by'],
+			'sort'    => $c['day'],
+		);
+	}
+	foreach ( $plans as $p ) {
+		if ( 'planning' === $p['state'] ) {
+			continue;
+		}
+		if ( 'waiting' === $p['state'] ) {
+			$q[] = array(
+				'key'     => 'plan-' . $p['id'],
+				'kind'    => 'plan',
+				'label'   => $p['month'] . '’s plan',
+				'month'   => $p['month'],
+				'goal'    => $p['goal'],
+				'items'   => $p['items'],
+				'updated' => $p['updated'],
+				'by'      => $p['by'],
+				'sort'    => $p['ym'],
 			);
 		}
-		$camps[ $name ]['last']  = $c['short'];
-		$camps[ $name ]['ids'][] = $c['id'];
+		foreach ( $p['items'] as $r ) {
+			if ( '' === $r['need'] || '' !== $r['img'] || '' !== $r['got'] ) {
+				continue;
+			}
+			$q[] = array(
+				'key'   => 'need-' . $p['id'] . '-' . $r['key'],
+				'kind'  => 'need',
+				'label' => 'the photo ask for ' . $r['when'],
+				'what'  => $r['need'],
+				'why'   => 'a post on ' . $r['when'],
+				'when'  => $r['when'],
+				'by'    => $p['by'],
+				'sort'  => $r['date'],
+			);
+		}
 	}
-	// Everyday posts go last, so the campaigns lead.
-	uksort( $camps, static fn( $a, $b ) => ( 'Everyday posts' === $a ) <=> ( 'Everyday posts' === $b ) );
+	usort( $q, static fn( $a, $b ) => array( $a['by'], $order[ $a['kind'] ], $a['sort'] ) <=> array( $b['by'], $order[ $b['kind'] ], $b['sort'] ) );
+	return $q;
+}
 
-	$months = array( wp_date( 'Y-m' ) );
+/**
+ * The rest of the dashboard: their posts from today on (each one opens), every month's plan,
+ * what they asked for, and how many photos they have sent.
+ */
+function scout_social_coming( array $posts, array $plans, array $viewer ): array {
+	$out = array( 'posts' => array(), 'plans' => array(), 'asked' => array(), 'sent' => 0 );
 	foreach ( $posts as $c ) {
-		$months[] = substr( $c['day'], 0, 7 );
+		if ( $c['past'] ) {
+			continue;
+		}
+		$first = $c['media'][0] ?? null;
+		$who   = (string) ( $c['answer']['who'] ?? '' );
+		$out['posts'][] = array(
+			'key'   => 'post-' . $c['id'],
+			'kind'  => 'post',
+			'title' => $c['title'],
+			'name'  => $c['name'],
+			'when'  => $c['day_text'],
+			'img'   => $first && 'image' === $first['type'] ? $first['url'] : '',
+			'video' => $first && 'video' === $first['type'],
+			'media' => $c['media'],
+			'tall'  => 'tall' === $c['shape'],
+			'words' => $c['caption'],
+			'state' => array( 'waiting' => 'waiting', 'approved' => 'yes', 'changes' => 'change', 'skipped' => 'skip' )[ $c['state'] ] ?? 'waiting',
+			'who'   => '' === $who || $who === $viewer['name'] ? '' : scout_social_first_name( $who ),
+			'on'    => (string) ( $c['answer']['on'] ?? '' ),
+			'note'  => (string) ( $c['answer']['note'] ?? '' ),
+		);
 	}
-	$months = array_values( array_unique( $months ) );
-	sort( $months );
+	$out['posts'] = array_slice( $out['posts'], 0, 40 );
+	foreach ( $plans as $p ) {
+		$out['plans'][] = array(
+			'key'   => 'plan-' . $p['id'],
+			'kind'  => 'plan',
+			'month' => $p['month'],
+			'goal'  => $p['goal'],
+			'note'  => $p['note'],
+			'items' => $p['items'],
+			'state' => array( 'waiting' => 'waiting', 'approved' => 'yes', 'changes' => 'change', 'planning' => 'planning' )[ $p['state'] ] ?? 'planning',
+		);
+	}
+	$states = scout_social_ask_states();
+	foreach ( array_slice( scout_social_asks(), 0, 20 ) as $a ) {
+		$status = (string) get_post_meta( $a->ID, '_ssa_status', true );
+		$out['asked'][] = array(
+			'id'     => $a->ID,
+			'what'   => (string) $a->post_content,
+			'on'     => wp_date( 'M j', (int) get_post_meta( $a->ID, '_ssa_at', true ) ),
+			'line'   => $states[ $status ][1] ?? $states['got'][1],
+			'word'   => (string) get_post_meta( $a->ID, '_ssa_word', true ),
+			'done'   => 'posted' === $status,
+			'nudged' => time() - (int) get_post_meta( $a->ID, '_ssa_nudged', true ) < DAY_IN_SECONDS,
+		);
+	}
+	$out['sent'] = count( scout_social_files() );
+	return $out;
+}
 
+/** Everything the page needs for one viewer. */
+function scout_social_payload( array $viewer ): array {
+	$today = wp_date( 'Y-m-d' );
+	$posts = array();
+	foreach ( scout_social_window() as $p ) {
+		$c          = scout_social_card_data( $p, $today );
+		$c         += scout_social_post_words( $c, (string) get_post_meta( $p->ID, '_ss_kind', true ) );
+		$posts[]    = $c;
+	}
+	$plans = array_map( 'scout_social_plan_data', scout_social_plans() );
 	return array(
 		'ok'        => true,
 		'brand'     => scout_social_brand(),
-		'me'        => $viewer['name'],
+		'me'        => scout_social_first_name( $viewer['name'] ),
 		'preview'   => 'preview' === $viewer['via'],
-		'linksOn'   => $settings['links_on'],
-		'lead'      => $lead,
-		'firstBy'   => $n ? $waiting[0]['by_text'] : '',
-		'updated'   => $settings['updated_at'] ? 'Last updated ' . scout_social_when_text( $settings['updated_at'] ) : '',
-		'today'     => $today,
-		'months'    => $months,
-		'posts'     => $posts,
-		'campaigns' => array_values( $camps ),
+		'linksOn'   => scout_social_settings()['links_on'],
+		'help'      => scout_social_help(),
+		'maxUpload' => scout_social_upload_limit(),
+		'queue'     => scout_social_queue( $posts, $plans ),
+		'coming'    => scout_social_coming( $posts, $plans, $viewer ),
 	);
 }
 
 /* ------------------------------------------------------------------ */
-/* POST: load and answer                                               */
+/* POST: load, answer, send                                            */
 /* ------------------------------------------------------------------ */
+
+/** post-12 → [post, 12, ''], need-34-ab12cd34 → [need, 34, ab12cd34]. */
+function scout_social_parse_key( string $key ): array {
+	if ( ! preg_match( '/^(post|plan|need)-(\d+)(?:-([a-f0-9]{8}))?$/', $key, $m ) ) {
+		return array( '', 0, '' );
+	}
+	return array( $m[1], (int) $m[2], (string) ( $m[3] ?? '' ) );
+}
+
+/** What the page names a queue item by, read fresh from the store. */
+function scout_social_key_label( string $key ): string {
+	list( $kind, $id, $item ) = scout_social_parse_key( $key );
+	if ( 'post' === $kind && SCOUT_SOCIAL_TYPE === get_post_type( $id ) ) {
+		$c = scout_social_card_data( get_post( $id ), wp_date( 'Y-m-d' ) );
+		return scout_social_post_words( $c, (string) get_post_meta( $id, '_ss_kind', true ) )['label'];
+	}
+	if ( SCOUT_SOCIAL_PLAN === get_post_type( $id ) ) {
+		$p = scout_social_plan_data( get_post( $id ) );
+		if ( 'plan' === $kind ) {
+			return $p['month'] . '’s plan';
+		}
+		foreach ( $p['items'] as $r ) {
+			if ( $r['key'] === $item ) {
+				return 'the photo ask for ' . $r['when'];
+			}
+		}
+	}
+	return '';
+}
+
+/** "3 photos", "1 video", "2 photos and 1 video". */
+function scout_social_count_files( array $ids ): string {
+	$n = array( 'photo' => 0, 'video' => 0 );
+	foreach ( $ids as $id ) {
+		$k = (string) get_post_meta( (int) $id, '_ssf_kind', true );
+		if ( isset( $n[ $k ] ) ) {
+			++$n[ $k ];
+		}
+	}
+	$parts = array();
+	foreach ( $n as $k => $c ) {
+		if ( $c ) {
+			$parts[] = $c . ' ' . $k . ( 1 === $c ? '' : 's' );
+		}
+	}
+	return implode( ' and ', $parts );
+}
+
+/** Answer a queue item: yes, change, skip (posts) or none (photo asks). Returns what the page says next. */
+function scout_social_reply( string $do, string $key, string $note, array $viewer ): string {
+	list( $kind, $id, $item ) = scout_social_parse_key( $key );
+	$label                    = scout_social_key_label( $key );
+	if ( '' === $label ) {
+		return 'stale';
+	}
+	$note = trim( $note );
+	if ( 'change' === $do && '' === $note ) {
+		return 'note';
+	}
+	$done = false;
+	if ( 'post' === $kind ) {
+		$what = array( 'yes' => 'approved', 'change' => 'changes', 'skip' => 'skipped' )[ $do ] ?? '';
+		$done = '' !== $what && scout_social_answer( $id, $what, $note, $viewer );
+		$says = array( 'yes' => 'said yes to ', 'change' => 'wants a change to ', 'skip' => 'said don’t post ' )[ $do ] ?? '';
+	} elseif ( 'plan' === $kind ) {
+		$what = array( 'yes' => 'approved', 'change' => 'changes' )[ $do ] ?? '';
+		$done = '' !== $what && scout_social_plan_answer( $id, $what, $note, $viewer );
+		$says = array( 'yes' => 'said yes to ', 'change' => 'wants a change to ' )[ $do ] ?? '';
+	} elseif ( 'need' === $kind && 'none' === $do ) {
+		$done = scout_social_need_answer( $id, $item, 'none', $viewer );
+		$says = 'has no photo for ';
+	}
+	if ( ! $done ) {
+		return 'stale';
+	}
+	scout_social_event( $do, $says . $label, $note, $viewer, $key );
+	return $do;
+}
 
 function scout_social_api(): void {
 	// A custom header no other site can send without our say-so: the page's own script only.
 	if ( '1' !== ( $_SERVER['HTTP_X_SCOUT_SOCIAL'] ?? '' ) ) {
 		wp_send_json( array( 'ok' => false, 'error' => 'bad_request' ), 400 );
 	}
-	$in = json_decode( (string) file_get_contents( 'php://input' ), true ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- the request body.
-	$in = is_array( $in ) ? $in : array();
+	$multipart = false !== stripos( (string) ( $_SERVER['CONTENT_TYPE'] ?? '' ), 'multipart/form-data' );
+	if ( $multipart ) {
+		$in = array( 'do' => 'upload' );
+	} else {
+		$in = json_decode( (string) file_get_contents( 'php://input' ), true ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- the request body.
+		$in = is_array( $in ) ? $in : array();
+	}
 	$do = sanitize_key( (string) ( $in['do'] ?? 'load' ) );
 	$k  = 'load' === $do ? strtolower( (string) ( $in['k'] ?? '' ) ) : '';
 
 	$viewer = scout_social_viewer( $k );
 	if ( ! $viewer ) {
-		wp_send_json( array( 'ok' => false, 'expired' => true ) );
+		wp_send_json( array( 'ok' => false, 'expired' => true, 'help' => scout_social_help() ) );
 	}
 
 	$said = '';
-	$answers = array( 'approve' => 'approved', 'changes' => 'changes', 'skip' => 'skipped' );
-	if ( isset( $answers[ $do ] ) ) {
-		$id   = (int) ( $in['id'] ?? 0 );
-		$note = (string) ( $in['note'] ?? '' );
-		if ( 'changes' === $do && '' === trim( $note ) ) {
-			wp_send_json( array( 'ok' => false, 'error' => 'note' ) );
+	$key  = (string) ( $in['key'] ?? '' );
+	$note = (string) ( $in['note'] ?? '' );
+	$ids  = array_map( 'intval', (array) ( $in['files'] ?? array() ) );
+	$abt  = array(
+		'people' => 'yes' === ( $in['people'] ?? '' ) ? 'yes' : 'no',
+		'ok'     => 'yes' === ( $in['ok'] ?? '' ) ? 'yes' : 'no',
+		'from'   => (string) ( $in['from'] ?? '' ),
+	);
+	$about_people = static function ( array $sent ) use ( $abt ): string {
+		if ( ! $sent ) {
+			return '';
 		}
-		$done = scout_social_answer( $id, $answers[ $do ], $note, $viewer );
-		$said = $done ? $answers[ $do ] : 'stale';
-	} elseif ( 'approve_all' === $do ) {
-		$camp = sanitize_text_field( (string) ( $in['campaign'] ?? '' ) );
-		$ids  = array_map( 'intval', (array) ( $in['ids'] ?? array() ) );
-		$n    = 0;
-		foreach ( scout_social_window() as $p ) {
-			// Only the posts the reviewer saw on the screen, still waiting, in this campaign.
-			if ( in_array( $p->ID, $ids, true ) && (string) get_post_meta( $p->ID, '_ss_campaign', true ) === $camp ) {
-				$n += scout_social_answer( $p->ID, 'approved', '', $viewer ) ? 1 : 0;
+		if ( 'yes' !== $abt['people'] ) {
+			return ' (no people in them)';
+		}
+		return 'yes' === $abt['ok'] ? ' (people in them, all OK to post)' : ' (people in them, not cleared to post)';
+	};
+
+	switch ( $do ) {
+		case 'upload':
+			// One file per request, so each can be as big as the host allows; no page data back.
+			wp_send_json( scout_social_take_upload( (array) ( $_FILES['file'] ?? array() ), $viewer ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- checked by content in scout_social_take_upload().
+			break;
+		case 'yes':
+		case 'change':
+		case 'skip':
+		case 'none':
+			$said = scout_social_reply( $do, $key, $note, $viewer );
+			if ( 'note' === $said ) {
+				wp_send_json( array( 'ok' => false, 'error' => 'note' ) );
 			}
-		}
-		$said = 'all:' . $n;
+			break;
+		case 'undo':
+			list( $kind, $id, $item ) = scout_social_parse_key( $key );
+			$label                    = scout_social_key_label( $key );
+			$done                     = 'post' === $kind ? scout_social_post_undo( $id, $viewer ) : ( '' !== $kind && scout_social_plan_undo( $id, 'need' === $kind ? $item : '', $viewer ) );
+			if ( $done ) {
+				scout_social_event_undo( $key, $label, $viewer );
+			}
+			$said = $done ? 'undo' : 'stale';
+			break;
+		case 'ask':
+			$text = trim( (string) ( $in['text'] ?? '' ) );
+			$ask  = scout_social_add_ask( $text, $viewer );
+			if ( ! $ask ) {
+				wp_send_json( array( 'ok' => false, 'error' => 'note' ) );
+			}
+			$sent = scout_social_send_files( $ids, $abt + array( 'for' => 'A request: “' . wp_trim_words( $text, 10, '…' ) . '”', 'ref' => 'ask-' . $ask ), $viewer );
+			scout_social_event( 'ask', 'asked for a post' . ( $sent ? ', with ' . scout_social_count_files( $sent ) . $about_people( $sent ) : '' ), $text, $viewer, 'ask-' . $ask );
+			$said = 'ask';
+			break;
+		case 'photos':
+			list( $kind, $id, $item ) = scout_social_parse_key( $key );
+			$for                      = 'need' === $kind ? scout_social_key_label( $key ) : '';
+			$for                      = '' !== $for ? 'For ' . preg_replace( '/^the photo ask for /', 'the post on ', $for ) : '';
+			$sent                     = scout_social_send_files( $ids, $abt + array( 'for' => $for, 'ref' => '' !== $for ? $key : '' ), $viewer );
+			if ( ! $sent ) {
+				wp_send_json( array( 'ok' => false, 'error' => 'files' ) );
+			}
+			if ( '' !== $for ) {
+				scout_social_need_answer( $id, $item, 'sent', $viewer );
+			}
+			scout_social_event( 'sent', 'sent ' . scout_social_count_files( $sent ) . ( '' !== $for ? ' ' . lcfirst( $for ) : '' ) . $about_people( $sent ), $abt['from'], $viewer, '' !== $for ? $key : '' );
+			$said = 'sent';
+			break;
+		case 'nudge':
+			$id = (int) ( $in['id'] ?? 0 );
+			if ( SCOUT_SOCIAL_ASK === get_post_type( $id ) && 'posted' !== get_post_meta( $id, '_ssa_status', true ) && time() - (int) get_post_meta( $id, '_ssa_nudged', true ) >= DAY_IN_SECONDS ) {
+				update_post_meta( $id, '_ssa_nudged', time() );
+				scout_social_event( 'nudge', 'asked how their request is going', (string) get_post_field( 'post_content', $id ), $viewer, 'ask-' . $id );
+			}
+			$said = 'nudge';
+			break;
 	}
 
 	$payload         = scout_social_payload( $viewer );
@@ -301,15 +540,16 @@ function scout_social_shell(): void {
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
-<title>Social posts for your review</title>
+<meta name="format-detection" content="telephone=no">
+<title>Your social posts</title>
 <style><?php echo scout_social_tokens_css(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- custom properties from the plugin's own kit file. ?></style>
-<link rel="stylesheet" href="<?php echo esc_url( SCOUT_SOCIAL_URL . 'assets/review.css?ver=' . $ver ); ?>">
-<script src="<?php echo esc_url( SCOUT_SOCIAL_URL . 'assets/review.js?ver=' . $ver ); ?>" defer></script>
+<link rel="stylesheet" href="<?php echo esc_url( SCOUT_SOCIAL_URL . 'assets/center.css?ver=' . $ver ); ?>">
+<script src="<?php echo esc_url( SCOUT_SOCIAL_URL . 'assets/center.js?ver=' . $ver ); ?>" defer></script>
 </head>
 <body>
-<main class="sr" id="sr" aria-live="polite">
-	<p class="sr-loading">Loading your posts…</p>
-	<noscript><p class="sr-loading">This page needs JavaScript to show your posts. Please turn it on and reload.</p></noscript>
+<main class="ez" id="ez" aria-live="polite">
+	<p class="ez-loading">Loading…</p>
+	<noscript><p class="ez-loading">This page needs JavaScript. Please turn it on and reload.</p></noscript>
 </main>
 </body>
 </html>

@@ -1,8 +1,8 @@
 <?php
 /**
- * Plugin Name:       Scout Social Review
- * Description:       A private page on the client's own site, /social-review/, where they look over the social posts Scout made for them and approve each one or ask for changes. Opens from a private link per reviewer, with no password. Comes with The Whole System.
- * Version:           0.1.0
+ * Plugin Name:       Scout Social Center
+ * Description:       The Social center: a private page on the client's own site, /social-center/, that opens on what needs them. Click through to say yes to each social post and each month's plan, send photos and videos, ask for a post and see where each request stands. Opens from a private link per reviewer, with no password. Comes with The Whole System.
+ * Version:           0.2.0
  * Requires at least: 6.5
  * Requires PHP:      8.0
  * Author:            Scout Media & Consulting
@@ -18,7 +18,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'SCOUT_SOCIAL_VERSION', '0.1.0' );
+define( 'SCOUT_SOCIAL_VERSION', '0.2.0' );
 define( 'SCOUT_SOCIAL_FILE', __FILE__ );
 define( 'SCOUT_SOCIAL_URL', plugin_dir_url( __FILE__ ) );
 
@@ -34,6 +34,9 @@ add_action(
 
 require_once __DIR__ . '/includes/class-scout-admin-ui.php';
 require_once __DIR__ . '/includes/store.php';
+require_once __DIR__ . '/includes/strip.php';
+require_once __DIR__ . '/includes/plan.php';
+require_once __DIR__ . '/includes/inbox.php';
 require_once __DIR__ . '/includes/access.php';
 require_once __DIR__ . '/includes/page.php';
 require_once __DIR__ . '/includes/admin.php';
@@ -54,6 +57,7 @@ register_deactivation_hook(
 	__FILE__,
 	static function () {
 		wp_clear_scheduled_hook( 'scout_social_daily' );
+		wp_clear_scheduled_hook( 'scout_social_mail' );
 		flush_rewrite_rules( false );
 	}
 );

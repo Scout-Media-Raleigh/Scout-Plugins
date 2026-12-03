@@ -7,9 +7,10 @@ Specs for the Scout Build hub and its Site log. Each plugin's own README stays i
   and switches a site's Scout features. Drafted 2026-10-12.
 - `site-log-spec.md`: the spec for the Site log, one line on the site for every change made to it,
   written by the plugins that make the change. Approved 2026-11-04.
-- `social-review-spec.md`: the spec for Social review, a private page on a client's site where
-  they approve the social posts we made for them. Drafted 2026-11-24; Joy said go on step 1
-  on 2026-12-03 (`scout-social`).
+- `social-review-spec.md`: the spec for the Social center (first called Social review), a
+  private page on a client's site where they say yes to the social posts and plans we made for
+  them, send photos and ask for posts. Drafted 2026-11-24; Joy said go on step 1 on 2026-12-03
+  (`scout-social`); step 2 and the dashboard client view are 0.2.0.
 - Each site's one-time Site log history file is kept in Scout's private ops folder, not here,
   because it holds a client site's update history. `tools/tests/site-log.php` checks the import
   against a made-up sample, `tools/tests/site-log-sample.json`.
