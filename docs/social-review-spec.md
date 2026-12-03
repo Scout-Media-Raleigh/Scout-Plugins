@@ -6,7 +6,8 @@ phone: one link, no password, plain words, three buttons.
 
 Status: Joy said go on step 1 on 2026-12-03. Step 1 ships as `scout-social` 0.1.0, tested on a
 local install with every Scout plugin. The same day Joy widened the goal to a social center (see
-below); the stops after Review are proposed and wait on her answers and the open items.
+below), then asked for step 2 to show the client's social plan for the next few months, with
+approvals, notes, uploads and requests (see "Step 2"). Step 2 is a mockup waiting on Joy.
 
 ## Why
 
@@ -166,14 +167,98 @@ stops.
 Uploads (proposed): pictures, video and PDF only, checked by content, kept out of the public
 media library, location data stripped from photos, removed after 90 days.
 
+## Step 2: plan, requests and files (Joy, 2026-12-03, PROPOSED)
+
+Joy's direction, verbatim: "Make sure we start with the scout playbook / I want to be able to
+showcase on their site their social media plan for the next few months for them to be able to
+approve and add input on and even upload files to add to their files to help us figure it out /
+And they can even in put requests for things"
+
+**Trigger (platform map: build inside real client work).** The pilot client's plan calls for a
+quarterly social package, the first one due mid December. That package is the first plan this
+page shows. Clickable mockup for Joy, with the pilot's real photos: Scout-Internal
+`ops/social-review/README.md`.
+
+**One private page, four parts.** The same link and cookie as step 1. A switch at the top:
+**Plan · Posts · Requests · Files**, each with a count of what waits on the client. Posts is the
+step 1 review. Inside Posts, the List, Calendar and Campaigns choice becomes a "Show as" menu so
+there is never a switch inside a switch. The top line names what needs them first: "Your January
+and February plans are ready for you. Please look them over by Friday, December 11."
+
+**Plan.** The next three months, one box per month:
+
+- The month's goal as one sentence, and a count ("5 posts: 4 on Instagram and Facebook, 1 on
+  Google").
+- Each planned post on its own row: the date, where it goes, what it's about in one line, the
+  photo we plan to use (whole, never cropped), or "Photo needed" with a question ("Do you have
+  photos from a winter wedding? Send us a few.").
+- Per row: **Add a note** and **Send photos** (opens Files with that post picked).
+- Per month: **Approve January's plan** or **Ask for changes** (a note is required). Approving a
+  month says yes to the ideas. Each finished post still gets its own yes under Posts before it
+  goes out.
+- A month still in the works shows "Still planning", the idea so far, the date it will be ready,
+  and **Add your ideas**.
+- A plan nobody answers by its date: we keep going, and every post still waits for its own yes.
+  (PROPOSED, Joy to confirm.)
+
+**Requests.** "Ask us for a post": what it's for (required), when (optional), where (at least one,
+from only the channels Scout runs for that client, plus their blog when the plan has blog posts),
+and photos or files (optional). Each request shows Got it, Working on it, Ready for you, Posted,
+Scout's latest word on it, and **Ask for an update**. Every request is checked against the
+client's plan; one that needs more than the plan covers shows "We'll call you about this one" and
+goes to Joy before anyone builds it (Scout's project manager loop, step 3).
+
+**Files.** "Send us photos, videos or files", originals with no filters. The form asks:
+
+- **Is anyone in them?** If yes: who, and a box that must be checked: "Everyone in them is OK
+  being on our social. For anyone under 18, a parent said yes." (Content playbook Part 4, item 5.)
+  Photos of people without the box checked are never sent.
+- **What are they for?** Anything, a month, a planned post or a request.
+- **Too big to upload?** A Google Drive or Dropbox link instead (phone videos often pass the
+  host's upload limit).
+- "What you've sent" lists each file with who sent it, when, what it's for and the consent answer.
+
+**Where client words go (the playbook loop).** Every note, change request and request is a
+source: the operator screen has **Copy notes for the client repo**, which gives dated, verbatim
+lines for the client's inputs or critique log, and the claims gate runs before any fact from them
+is used (content playbook 2.2; Part 4, item 13: the client's corrections win over ours).
+
+**Where the plan comes from.** Written in the client repo beside the client's post sets (Site
+Standard: content starts in the client repo) and loaded with **Import plan** on the operator
+screen, the same way step 1 imports posts. Vista ideas can feed it in the Vista sync stop.
+
+**Scout's side.** Every approval, change request, note, request, update ask and upload adds a row
+to **To do** (key `inbox`, a `scout_hub_inbox` row: "The client asked for changes to February's plan")
+and emails team@ in Scout's branding. Import plan, reviewers and settings stay under Scout tools
+(Site Standard rules 39 and 40).
+
+**Storage and visitor data (Site Standard rule 24).** Plan months and requests are private post
+types; notes are post meta with who and when. Uploads go to the private `uploads/scout-social/`
+folder under random names, are type-checked by content, lose their location data, and leave the
+page after 90 days. `visitor-data.json` lists notes, requests, uploads, who sent them, the consent
+answer and how long each is kept.
+
+**Plain-language and design rules.** Same as step 1: no Vista words, status as a word plus a
+shape, the Dashboard branch, the client's logo at the top at its own shape (wide wordmarks
+included). Utility headings ("Your requests", "What you've sent") are fine; each part opens on a
+full-sentence line.
+
+**Open for step 2 (Joy):** the page's name and address (proposed: Social center at
+`/social-center/`, decided before the first release so the address never changes; `/social/`
+could clash with a venue's social events page), where uploads end up (proposed: copied to the
+client's files with Scout by the sync routine, then cleared from the site after 90 days), and the
+no-answer rule above.
+
 ## Build order
 
 1. **Page with sample posts** (no sync): the three views, the card, the buttons, the access link.
    Joy reviews it with real holiday posts loaded by hand. Done 2026-12-03 (0.1.0).
-2. **Sync endpoints and keys**, then the Scout routine (listed in `Scout-Internal/ops/routines.md`).
-3. **Reminders, To do and Home counts, Site log lines.**
-4. **Pilot** on one client's staging site, then live.
-5. **Later:** Vista API instead of the routine, if the plan is worth it.
+2. **Plan, requests and files** (step 2 above), on the same page. Mockup first, then code after
+   Joy approves it.
+3. **Sync endpoints and keys**, then the Scout routine (listed in `Scout-Internal/ops/routines.md`).
+4. **Reminders, To do and Home counts, Site log lines.**
+5. **Pilot** on one client's staging site, then live.
+6. **Later:** Vista API instead of the routine, if the plan is worth it.
 
 ## Open
 
