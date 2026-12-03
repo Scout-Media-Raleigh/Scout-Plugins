@@ -139,6 +139,9 @@ add_action(
 				scout_social_file_delete( $fid );
 				$flash = array( 'ok' => 'File removed from the site.' );
 			}
+		} elseif ( 'report_remove' === $do ) {
+			$ym    = isset( $_POST['ym'] ) ? sanitize_text_field( wp_unslash( $_POST['ym'] ) ) : '';
+			$flash = scout_social_report_delete( $ym ) ? array( 'ok' => sprintf( 'The %s report is off the page.', scout_social_report_month( $ym ) ) ) : array( 'err' => 'That report is already gone.' );
 		} elseif ( 'help_phone' === $do ) {
 			$phone = isset( $_POST['phone'] ) ? trim( substr( sanitize_text_field( wp_unslash( $_POST['phone'] ) ), 0, 40 ) ) : '';
 			scout_social_save_settings( array( 'help_phone' => $phone ) );
@@ -257,7 +260,7 @@ function scout_social_import_upload(): array {
 	return $report;
 }
 
-/** Import parsed data: campaigns (name, goal), posts and plan months. Returns a message for the screen. */
+/** Import parsed data: campaigns (name, goal), posts, plan months and monthly reports. Returns a message for the screen. */
 function scout_social_import( array $data, string $files = '' ): array {
 	$settings = scout_social_settings();
 	foreach ( (array) ( $data['campaigns'] ?? array() ) as $c ) {
@@ -267,8 +270,9 @@ function scout_social_import( array $data, string $files = '' ): array {
 			$settings['campaigns'][ $name ] = $goal;
 		}
 	}
-	$count  = array( 'added' => 0, 'updated' => 0, 'same' => 0, 'skipped' => 0 );
-	$plans  = array( 'added' => 0, 'updated' => 0, 'same' => 0, 'skipped' => 0 );
+	$count   = array( 'added' => 0, 'updated' => 0, 'same' => 0, 'skipped' => 0 );
+	$plans   = array( 'added' => 0, 'updated' => 0, 'same' => 0, 'skipped' => 0 );
+	$reports = array( 'added' => 0, 'updated' => 0, 'same' => 0, 'skipped' => 0 );
 	$errors = array();
 	foreach ( (array) ( $data['posts'] ?? array() ) as $row ) {
 		$r = scout_social_upsert( is_array( $row ) ? $row : array(), $files );
@@ -284,10 +288,20 @@ function scout_social_import( array $data, string $files = '' ): array {
 			$errors[] = $r['error'];
 		}
 	}
+	foreach ( (array) ( $data['report'] ?? array() ) as $row ) {
+		$r = scout_social_report_upsert( is_array( $row ) ? $row : array(), $files );
+		++$reports[ $r['result'] ];
+		if ( '' !== $r['error'] ) {
+			$errors[] = $r['error'];
+		}
+	}
 	scout_social_save_settings( array( 'campaigns' => $settings['campaigns'], 'updated_at' => time() ) );
 	$line = sprintf( 'Posts: %d new, %d changed, %d the same, %d skipped.', $count['added'], $count['updated'], $count['same'], $count['skipped'] );
 	if ( array_sum( $plans ) ) {
 		$line .= sprintf( ' Plans: %d new, %d changed, %d the same, %d skipped.', $plans['added'], $plans['updated'], $plans['same'], $plans['skipped'] );
+	}
+	if ( array_sum( $reports ) ) {
+		$line .= sprintf( ' Reports: %d new, %d changed, %d the same, %d skipped.', $reports['added'], $reports['updated'], $reports['same'], $reports['skipped'] );
 	}
 	return $errors ? array( 'err' => $line, 'list' => array_slice( $errors, 0, 20 ) ) : array( 'ok' => $line );
 }
@@ -430,6 +444,22 @@ function scout_social_admin_render(): void {
 		echo '</ul><p class="description">Saying yes to a plan says yes to the ideas. Each finished post still waits for its own yes. A plan nobody answers by its date: we keep going.</p></section>';
 	}
 
+	// Monthly reports on the page.
+	$reports = scout_social_reports();
+	if ( $reports ) {
+		echo '<section class="sh-box"><h2 class="sh-title">Monthly reports</h2><p>The newest shows on the client’s Home; every month opens from it. The last 12 months stay.</p><ul>';
+		foreach ( $reports as $ym => $r ) {
+			$bits = array();
+			foreach ( scout_social_report_row( (array) $r['totals'], array(), '' ) as $n ) {
+				$bits[] = $n['value'] . ' ' . $n['after'];
+			}
+			echo '<li><strong>' . esc_html( scout_social_report_month( (string) $ym ) ) . ':</strong> ' . esc_html( implode( ', ', $bits ) ) . '. ';
+			scout_social_form_open( 'report_remove' );
+			echo '<input type="hidden" name="ym" value="' . esc_attr( (string) $ym ) . '"><button type="submit" class="button-link button-link-delete">Remove this report</button></form></li>';
+		}
+		echo '</ul><p class="description">Import a month again to replace it. The numbers come from each network’s own counts (Scout reads them from Vista Social).</p></section>';
+	}
+
 	// Reviewers and the on switch.
 	echo '<section class="sh-box"><h2 class="sh-title">Reviewers</h2>';
 	if ( $settings['links_on'] ) {
@@ -483,11 +513,11 @@ function scout_social_admin_render(): void {
 	// Import: open when the page is empty, folded once it has posts.
 	$empty = ! $posts && ! $plans;
 	if ( $empty ) {
-		echo '<section class="sh-box"><h2 class="sh-title">Import posts and plans</h2>';
+		echo '<section class="sh-box"><h2 class="sh-title">Import posts, plans and reports</h2>';
 	} else {
-		Scout_Admin_UI::fold_open( 'Import posts and plans' );
+		Scout_Admin_UI::fold_open( 'Import posts, plans and reports' );
 	}
-	echo '<p>Upload <code>posts.json</code>, or a .zip with <code>posts.json</code> and its pictures. It can hold posts, month plans or both. A post or plan already here is updated; if someone had answered it, it goes back to them marked as changed.</p>';
+	echo '<p>Upload <code>posts.json</code>, or a .zip with <code>posts.json</code> and its pictures. It can hold posts, month plans, monthly reports or any mix. A post or plan already here is updated; if someone had answered it, it goes back to them marked as changed.</p>';
 	scout_social_form_open( 'import', true );
 	echo '<p><label for="ss-file">File (.json or .zip)</label><br><input type="file" id="ss-file" name="posts" accept=".json,.zip,application/json,application/zip"></p>';
 	echo '<p><button type="submit" class="button' . ( $empty ? ' button-primary' : '' ) . '">Import</button></p></form>';

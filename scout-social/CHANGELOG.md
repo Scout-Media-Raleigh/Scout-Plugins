@@ -6,14 +6,29 @@ All notable changes to Scout Social Center (Scout Social Review before 0.2.0).
 
 Step 2 of the spec (`docs/social-review-spec.md`): the client's plan, requests and files, and the
 client view as a dashboard they click through (Joy, 2026-12-03: "make it more dashboard-y... make
-it click through able, just make it clear what they need to do").
+it click through able, just make it clear what they need to do"), with a calendar and the monthly
+report on it (Joy, 2026-12-03: "a calendar view... by week, by month or one by one", "and then
+the reports are on there too").
 
 - **Renamed to the Social center, at `/social-center/`.** The 0.1.0 page at `/social-review/` was
   never released, so nothing redirects. The sign-in cookie is now `scout_social_center`.
 - **Home opens on what needs them.** "Hi Name." and "5 things need you. It takes about 3
   minutes.", then a Needs you card listing each post, plan and photo ask in date order with
-  Start with the first one, then four tiles: Your posts, Your plans, Ask us for a post, Send us
-  photos. Rows and tiles click through to one screen each, with Back, "1 of 5" and Skip for now.
+  Start with the first one, then the calendar, the month's report and three tiles: Your plans,
+  Ask us for a post, Send us photos. Two columns on a wide screen, one on a phone. Rows and tiles
+  click through to one screen each, with Back, "1 of 5" and Skip for now.
+- **Your calendar:** Week, Month or One by one, with arrows from 30 days back to the last thing
+  planned. Each post shows its picture, time and status; planned ideas show on days without a
+  post yet. The month grid marks each day with a shape per status and a legend in words; tapping
+  a day lists it underneath. A phone starts on Week, a wider screen on Month, and the browser
+  remembers the last view picked.
+- **How your posts did:** monthly reports, imported with posts and plans (the `report` list): times
+  seen; likes, comments and shares; actions on Google; new followers; link clicks; posts. The
+  newest shows on Home with three numbers and the change from the month before in words; its own
+  screen adds Scout's note, what each number counts, each network, the top posts with links, and
+  the months before. A change shows only where the import gives the month before, so a network
+  that joined partway through never looks like a jump. The last 12 months stay; setup lists them
+  with Remove this report.
 - **Posts:** Yes, post it; Ask for a change (note required); Don't post it (reason optional).
   After each answer the next item opens with a note saying what happens next and an Undo button.
   Posts already past their day leave the queue; Scout picks a new day.
@@ -35,11 +50,11 @@ it click through able, just make it clear what they need to do").
   (`SCOUT_SOCIAL_NOTIFY` to change it). Preview answers send no email.
 - **Social center setup** opens on New from the client (Done, Mark all done), then their
   requests (status and a word back), photos and videos they sent (view, download, remove), Copy
-  notes for the client repo, month plans, reviewers, campaign goals, import posts and plans, the
-  help number and Remove every post and plan.
+  notes for the client repo, month plans, monthly reports, reviewers, campaign goals, import
+  posts, plans and reports, the help number and Remove every post and plan.
 - **Help on every screen:** "Stuck? Call or text us at" the help number (Scout's number on Scout
   sites; set per site under Help number).
-- Deleting the plugin now also removes plans, requests, sent files and the activity list.
+- Deleting the plugin now also removes plans, reports, requests, sent files and the activity list.
 
 ## 0.1.0 (2026-12-03)
 

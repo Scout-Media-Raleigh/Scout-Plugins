@@ -251,15 +251,12 @@ function scout_social_queue( array $posts, array $plans ): array {
 }
 
 /**
- * The rest of the dashboard: their posts from today on (each one opens), every month's plan,
- * what they asked for, and how many photos they have sent.
+ * The rest of the dashboard: their posts on the calendar, from 30 days back on (each one opens),
+ * every month's plan, what they asked for, and how many photos they have sent.
  */
 function scout_social_coming( array $posts, array $plans, array $viewer ): array {
 	$out = array( 'posts' => array(), 'plans' => array(), 'asked' => array(), 'sent' => 0 );
 	foreach ( $posts as $c ) {
-		if ( $c['past'] ) {
-			continue;
-		}
 		$first = $c['media'][0] ?? null;
 		$who   = (string) ( $c['answer']['who'] ?? '' );
 		$out['posts'][] = array(
@@ -273,13 +270,17 @@ function scout_social_coming( array $posts, array $plans, array $viewer ): array
 			'media' => $c['media'],
 			'tall'  => 'tall' === $c['shape'],
 			'words' => $c['caption'],
-			'state' => array( 'waiting' => 'waiting', 'approved' => 'yes', 'changes' => 'change', 'skipped' => 'skip' )[ $c['state'] ] ?? 'waiting',
+			'date'  => $c['day'],
+			'time'  => $c['time'],
+			'past'  => $c['past'],
+			// A post whose time passed without a yes did not go out; Scout moves it to a new day.
+			'state' => $c['past'] && 'waiting' === $c['state'] ? 'moved' : ( array( 'waiting' => 'waiting', 'approved' => 'yes', 'changes' => 'change', 'skipped' => 'skip' )[ $c['state'] ] ?? 'waiting' ),
 			'who'   => '' === $who || $who === $viewer['name'] ? '' : scout_social_first_name( $who ),
 			'on'    => (string) ( $c['answer']['on'] ?? '' ),
 			'note'  => (string) ( $c['answer']['note'] ?? '' ),
 		);
 	}
-	$out['posts'] = array_slice( $out['posts'], 0, 40 );
+	$out['posts'] = array_slice( $out['posts'], 0, 120 );
 	foreach ( $plans as $p ) {
 		$out['plans'][] = array(
 			'key'   => 'plan-' . $p['id'],
@@ -328,6 +329,9 @@ function scout_social_payload( array $viewer ): array {
 		'maxUpload' => scout_social_upload_limit(),
 		'queue'     => scout_social_queue( $posts, $plans ),
 		'coming'    => scout_social_coming( $posts, $plans, $viewer ),
+		'today'     => wp_date( 'Y-m-d' ),
+		'weekStart' => (int) get_option( 'start_of_week', 0 ),
+		'reports'   => scout_social_report_list(),
 	);
 }
 

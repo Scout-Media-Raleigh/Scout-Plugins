@@ -37,5 +37,5 @@
       "lasts": "180 days, or until Scout makes the reviewer a new link"
     }
   ],
-  "notes": "Only the people Scout gives a private link to ever see the Social center. It loads no tracking, no analytics and no fonts from other sites, and Google is told not to list it."
+  "notes": "Only the people Scout gives a private link to ever see the Social center. It loads no tracking, no analytics and no fonts from other sites, and Google is told not to list it. The page remembers which calendar view a reviewer picked (Week, Month or One by one) in their own browser; that choice is never sent to the site. Monthly reports hold the business's own totals from each network, nothing about any visitor."
 }

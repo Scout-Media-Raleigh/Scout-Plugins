@@ -125,6 +125,41 @@ client ever sees the old one. The server side stays: storage, the import, the pr
 cookie, and the answer endpoint, with new actions for plan answers, photo asks, requests, uploads
 and undo.
 
+## Calendar and monthly report (Joy, 2026-12-03, built in 0.2.0)
+
+Joy's words the same day: "can we make it more like a dashboard, that also shows a calendar view
+or somethign? by week, by month or one by one... something?", "and then the reports are on there
+too...", "we hafe access to vistasocial so...", "how would a professional do it... and what shoudl
+we do with our vista social plugin with this".
+
+**How the pros split it.** Agencies keep one tool as the engine (scheduling, publishing,
+approvals, analytics) and give the client one branded place that reads from it. For Scout that is:
+
+- **Vista Social is the engine and the source of truth.** Posts are made, scheduled and published
+  there, and its numbers are the report's numbers. Answers on the Social center go back to Vista's
+  approval step (the sync, below), so nobody approves twice.
+- **The Social center is the client's front door,** on their own site: what needs them, the
+  calendar, the month's report, plans, photos with the consent questions, and requests. Vista's
+  own Shared Calendar can collect approvals with no login, but it shows Vista's brand and has no
+  requests, photo consent or plain-word report, so it stays Scout's internal tool.
+
+**Calendar.** Week, Month or One by one on Home. Posts with picture, time and status; planned ideas
+from the month plan on days with no post yet; a mark per status with a legend in words (never
+colour alone). A phone starts on Week, a wider screen on Month; the browser remembers the pick.
+
+**Monthly report.** Scout imports one report per month (the `report` list in the import file),
+built from Vista by `Scout-Internal/ops/tools/vista-report.py` so the math is the same each month:
+
+- Times seen is impressions added up by day. Daily reach is never added up (the same person counts
+  again each day).
+- New followers is last count minus last month's last count. Followers are never added up.
+- Google's listing actions (calls, directions, website visits, messages) stay their own number,
+  never mixed into likes, comments and shares.
+- The change from last month shows only where every network in that number had a full month
+  before, so a network that joined partway through never reads as a jump.
+- Clients with Recon get a link to their Recon report as well; the Social center report covers
+  social only.
+
 ## What the client sees
 
 (Step 1 as first built. The client-facing parts are replaced by "Client view" above.)
@@ -245,9 +280,9 @@ stops.
    checked against the client's plan, and work outside it goes to Joy before anyone builds it.
 3. **Vista sync** (the sync below): requests become Vista ideas and uploads go to the Vista media
    library, as well as posts and answers.
-4. **Results:** a short monthly report from Vista's numbers in plain words (what went out, how
-   many people saw it, the top three posts, what we'll try next). Clients with Recon get a link
-   to their Recon report instead of a second copy.
+4. **Results** (built in 0.2.0 as the monthly report, imported by file until the sync): a short
+   monthly report from Vista's numbers in plain words (what went out, how many times it was seen,
+   the top posts, Scout's note). Clients with Recon also get a link to their Recon report.
 5. **Blog:** blog drafts on the client's own site show in the same list to approve, with a
    preview link.
 
@@ -340,8 +375,9 @@ arrive; a plan nobody answers by its date: we keep going, and each post still ne
 
 1. **Page with sample posts** (no sync): the three views, the card, the buttons, the access link.
    Joy reviews it with real holiday posts loaded by hand. Done 2026-12-03 (0.1.0).
-2. **Plan, requests and files** (step 2 above), on the same page, with the dashboard client view.
-   Built 2026-12-03 (0.2.0), tested on a local install, not released.
+2. **Plan, requests and files** (step 2 above), on the same page, with the dashboard client view,
+   the calendar and the monthly report. Built 2026-12-03 (0.2.0), tested on a local install, not
+   released.
 3. **Sync endpoints and keys**, then the Scout routine (listed in `Scout-Internal/ops/routines.md`).
 4. **Reminders, To do and Home counts, Site log lines.**
 5. **Pilot** on one client's staging site, then live.

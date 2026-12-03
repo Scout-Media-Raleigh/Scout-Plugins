@@ -250,6 +250,7 @@ function scout_social_plan_data( WP_Post $p ): array {
 			'when' => scout_social_day_text( (string) $it['date'] ),
 			'date' => (string) $it['date'],
 			'what' => (string) $it['what'],
+			'net'  => '' !== (string) ( $it['network'] ?? '' ) ? ( scout_social_networks()[ $it['network'] ][0] ?? '' ) : '',
 			'img'  => '' !== $file ? $dir['url'] . '/' . rawurlencode( $file ) : '',
 			'card' => '' !== $file ? '' : ( '' !== (string) $it['need'] ? ( array( 'sent' => 'Photo on its way', 'none' => 'We’ll pick a photo' )[ $answer ] ?? 'Photo needed' ) : 'Words only' ),
 			'need' => (string) $it['need'],

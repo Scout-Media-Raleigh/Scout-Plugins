@@ -1,13 +1,14 @@
 /* Social center page (scout-social). A small dashboard for the client: what needs them first,
    then their posts, plans, requests and photos, each a click away (Joy, 2026-12-03: "make it
-   more dashboard-y... make it click through able, just make it clear what they need to do").
+   more dashboard-y... make it click through able, just make it clear what they need to do"),
+   with a calendar by week, by month or one by one, and the month's report on it (Joy, 2026-12-03).
    Draws only from the data the server sends after the private link or cookie checks out. */
 (function () {
 	'use strict';
 
 	var root = document.getElementById('ez');
 	var D = null;
-	var T = { keep: {}, open: {}, picked: [], people: '', ok: '', forKey: '', nudge: {}, toobig: false, need: false };
+	var T = { keep: {}, open: {}, picked: [], people: '', ok: '', forKey: '', nudge: {}, toobig: false, need: false, cal: null };
 	var toast = null;
 	var busy = false;
 	var sending = null;
@@ -111,7 +112,10 @@
 			yes: ['is-good', '✓', w],
 			change: ['is-warn', '', 'We’re changing it'],
 			skip: ['is-off', '✗', 'Not posting'],
-			planning: ['is-off', '', 'Still planning']
+			moved: ['is-off', '', 'Moving to a new day'],
+			planning: ['is-off', '', 'Still planning'],
+			idea: ['is-idea', '', 'Planned idea'],
+			photo: ['is-need', '', 'Needs a photo']
 		};
 		var c = map[state] || map.waiting;
 		return '<span class="ez-chip ' + c[0] + '">' + (c[1] ? '<span aria-hidden="true">' + c[1] + '</span> ' : '') + c[2] + '</span>';
@@ -155,38 +159,244 @@
 		var q = needs();
 		var mins = Math.max(1, Math.round(q.length * 0.6));
 		var c = D.coming;
-		var top;
+		var lead, first;
 		if (q.length) {
-			top = '<h1 tabindex="-1">Hi ' + esc(D.me) + '.</h1><p class="ez-lead">' + plural(q.length, 'thing needs', 'things need') + ' you. It takes about ' + plural(mins, 'minute', 'minutes') + '.</p>' +
-				'<section class="ez-card" aria-labelledby="ez-needs"><h2 id="ez-needs">Needs you</h2><ul class="ez-rows">' + q.map(needRow).join('') + '</ul>' +
+			lead = '<h1 tabindex="-1">Hi ' + esc(D.me) + '.</h1><p class="ez-lead">' + plural(q.length, 'thing needs', 'things need') + ' you. It takes about ' + plural(mins, 'minute', 'minutes') + '.</p>';
+			first = '<section class="ez-card" aria-labelledby="ez-needs"><h2 id="ez-needs">Needs you</h2><ul class="ez-rows">' + q.map(needRow).join('') + '</ul>' +
 				'<button type="button" class="ez-btn ez-go" data-go="item:' + esc(q[0].key) + '">Start with the first one</button></section>';
 		} else {
-			top = '<h1 tabindex="-1">Hi ' + esc(D.me) + '.</h1><div class="ez-card ez-clear"><span class="ez-big-tick" aria-hidden="true">✓</span><p class="ez-lead">You’re all set. Nothing needs you right now.</p></div>';
+			lead = '<h1 tabindex="-1">Hi ' + esc(D.me) + '.</h1>';
+			first = '<div class="ez-card ez-clear"><span class="ez-big-tick" aria-hidden="true">✓</span><p class="ez-lead">You’re all set. Nothing needs you right now.</p></div>';
 		}
-		var waitingPosts = c.posts.filter(function (p) { return p.state === 'waiting'; }).length;
 		var plansLine = c.plans.length ? c.plans.map(function (p) {
 			return p.month + (p.state === 'waiting' ? ' needs you' : p.state === 'yes' ? ' is set' : p.state === 'change' ? ': we’re changing it' : ': we’re still making it');
 		}).join('. ') + '.' : 'Your next plan shows here when it’s ready.';
 		var open = c.asked.filter(function (a) { return !a.done; }).length;
 		var tiles = [
-			['posts', 'Your posts', c.posts.length ? plural(c.posts.length, 'post', 'posts') + ' coming up.' + (waitingPosts ? ' ' + waitingPosts + ' need' + (waitingPosts === 1 ? 's' : '') + ' you.' : '') : 'Your posts show here when they’re ready.'],
 			['plans', 'Your plans', plansLine],
 			['ask', 'Ask us for a post', open ? plural(open, 'thing', 'things') + ' you asked for. See where each one stands.' : 'Tell us what to post about.'],
 			['photos', 'Send us photos', c.sent ? 'You’ve sent us ' + plural(c.sent, 'photo or video', 'photos and videos') + '. Thank you.' : 'Originals from your phone are best.']
 		];
-		return head() + showToast() + top +
+		return head() + showToast() + lead +
+			'<div class="ez-dash"><div class="ez-main">' + first + calendar() + '</div><div class="ez-side">' + reportCard() +
 			'<div class="ez-tiles">' + tiles.map(function (t) {
 				return '<button type="button" class="ez-tile" data-go="' + t[0] + '"><span class="ez-tile-text"><b>' + esc(t[1]) + '</b><span>' + esc(t[2]) + '</span></span><span class="ez-row-go" aria-hidden="true">›</span></button>';
-			}).join('') + '</div>' + help();
+			}).join('') + '</div></div></div>' + help();
 	}
 
-	function posts() {
-		var list = D.coming.posts;
-		return back() + showToast() + '<h1 tabindex="-1">Your posts</h1><p class="ez-lead">Everything going out in the next two months. Tap one to see it.</p>' +
-			(list.length ? '<section class="ez-card"><ul class="ez-rows">' + list.map(function (p) {
-				return '<li><button type="button" class="ez-row" data-go="item:' + esc(p.key) + '">' + thumb(p.img, '', p.video) +
-					'<span class="ez-row-text"><b>' + esc(p.when) + '</b><span>' + esc(p.name) + '</span>' + chip(p.state, p.who) + '</span><span class="ez-row-go" aria-hidden="true">›</span></button></li>';
-			}).join('') + '</ul></section>' : '<div class="ez-card"><p>Your posts show here when they’re ready.</p></div>') + help();
+	/* ---------- Calendar: by week, by month, or one by one ---------- */
+
+	var VIEWS = [['week', 'Week'], ['month', 'Month'], ['list', 'One by one']];
+
+	function remember(k, v) {
+		try {
+			if (v === undefined) { return window.localStorage.getItem(k); }
+			window.localStorage.setItem(k, v);
+		} catch (e) { return null; }
+		return null;
+	}
+
+	// Dates travel as "2026-12-04" and are worked out in UTC, so no time zone or clock change moves a day.
+	function dayOf(s) { var p = s.split('-'); return new Date(Date.UTC(+p[0], +p[1] - 1, +p[2])); }
+	function ymd(d) { return d.toISOString().slice(0, 10); }
+	function addDays(s, n) { var d = dayOf(s); d.setUTCDate(d.getUTCDate() + n); return ymd(d); }
+	function monthOf(s) { return s.slice(0, 8) + '01'; }
+	function addMonths(s, n) { var d = dayOf(monthOf(s)); d.setUTCMonth(d.getUTCMonth() + n); return ymd(d); }
+	function weekOf(s) { return addDays(s, -((dayOf(s).getUTCDay() - (D.weekStart || 0) + 7) % 7)); }
+	function says(s, o) { o.timeZone = 'UTC'; return dayOf(s).toLocaleDateString('en-US', o); }
+	function longDay(s) { return says(s, { weekday: 'long', month: 'long', day: 'numeric' }); }
+
+	/** Every post, and every planned idea on a day with no post yet, in date order. */
+	function events() {
+		var out = [], taken = {};
+		D.coming.posts.forEach(function (p) {
+			taken[p.date] = true;
+			out.push({ date: p.date, kind: 'post', state: p.state, who: p.who, b: p.name, s: p.time, short: p.name.split(' ')[0], img: p.img, video: p.video, go: 'item:' + p.key });
+		});
+		D.coming.plans.forEach(function (pl) {
+			(pl.items || []).forEach(function (r) {
+				if (taken[r.date]) { return; }
+				var nk = 'need-' + pl.key.slice(5) + '-' + r.key;
+				var photo = waitingKey(nk);
+				out.push({ date: r.date, kind: 'idea', state: photo ? 'photo' : 'idea', b: r.what, s: r.net ? r.net + ' idea' : 'Idea for a post', short: 'Idea', img: r.img, label: r.card, go: 'item:' + (photo ? nk : pl.key) });
+			});
+		});
+		return out.sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
+	}
+	function on(all, d) { return all.filter(function (e) { return e.date === d; }); }
+
+	function evRow(e) {
+		return '<li><button type="button" class="ez-row" data-go="' + esc(e.go) + '">' + thumb(e.img, e.label || '', e.video) +
+			'<span class="ez-row-text"><b>' + esc(e.b) + '</b>' + (e.s ? '<span>' + esc(e.s) + '</span>' : '') + chip(e.state, e.who) + '</span><span class="ez-row-go"><span aria-hidden="true">›</span></span></button></li>';
+	}
+
+	var MARK = { waiting: 'need', photo: 'need', yes: 'good', change: 'warn', skip: 'off', moved: 'off', idea: 'idea', planning: 'idea' };
+	function pip(e) { return '<span class="ez-pip is-' + (MARK[e.state] || 'idea') + '"><i aria-hidden="true"></i><em>' + esc(e.short) + '</em></span>'; }
+
+	function dayWords(list) {
+		var need = list.filter(function (e) { return MARK[e.state] === 'need'; }).length;
+		var posts = list.filter(function (e) { return e.kind === 'post'; }).length;
+		var ideas = list.length - posts;
+		return [posts ? plural(posts, 'post', 'posts') : '', ideas ? plural(ideas, 'idea', 'ideas') : '', need ? need + ' need' + (need === 1 ? 's' : '') + ' you' : ''].filter(Boolean).join(', ') || 'nothing planned';
+	}
+
+	function monthView(all) {
+		var m = monthOf(T.cal.at), d = weekOf(m), names = '', cells = '', i, list, n;
+		for (i = 0; i < 7; i++) { names += '<span>' + says(addDays(d, i), { weekday: 'short' }) + '</span>'; }
+		do {
+			for (i = 0; i < 7; i++) {
+				if (d.slice(0, 7) !== m.slice(0, 7)) {
+					cells += '<span class="ez-cell is-out" aria-hidden="true"></span>';
+				} else {
+					list = on(all, d);
+					n = list.length;
+					cells += '<button type="button" class="ez-cell' + (d === D.today ? ' is-today' : '') + (d === T.cal.pick ? ' is-picked' : '') + '" data-pick="' + d + '" aria-pressed="' + (d === T.cal.pick) + '" aria-label="' + esc(longDay(d) + (d === D.today ? ', today' : '') + ': ' + dayWords(list)) + '">' +
+						'<span class="ez-num">' + dayOf(d).getUTCDate() + '</span>' + (n ? '<span class="ez-pips">' + list.slice(0, n > 3 ? 2 : 3).map(pip).join('') + (n > 3 ? '<span class="ez-more">+' + (n - 2) + '</span>' : '') + '</span>' : '') + '</button>';
+				}
+				d = addDays(d, 1);
+			}
+		} while (d.slice(0, 7) === m.slice(0, 7));
+		var picked = on(all, T.cal.pick);
+		var legend = [['need', 'Needs you'], ['good', 'You said yes'], ['warn', 'We’re changing it'], ['off', 'Not posting'], ['idea', 'Planned idea']];
+		return '<div class="ez-month"><div class="ez-wk" aria-hidden="true">' + names + '</div><div class="ez-grid">' + cells + '</div></div>' +
+			'<ul class="ez-legend" aria-label="What the marks mean">' + legend.map(function (l) { return '<li><span class="ez-pip is-' + l[0] + '"><i aria-hidden="true"></i></span>' + l[1] + '</li>'; }).join('') + '</ul>' +
+			'<div class="ez-picked"><h3>' + esc(longDay(T.cal.pick)) + (T.cal.pick === D.today ? ' <span class="ez-soft">(today)</span>' : '') + '</h3>' +
+			(picked.length ? '<ul class="ez-rows">' + picked.map(evRow).join('') + '</ul>' : '<p class="ez-soft">Nothing planned this day. Tap a day with marks to see what’s on it.</p>') + '</div>';
+	}
+
+	function weekView(all) {
+		var s = weekOf(T.cal.at), out = '', i, d, list;
+		for (i = 0; i < 7; i++) {
+			d = addDays(s, i);
+			list = on(all, d);
+			out += '<li class="ez-day' + (d === D.today ? ' is-today' : '') + '"><p class="ez-day-name"><span>' + says(d, { weekday: 'short' }) + '</span><b>' + dayOf(d).getUTCDate() + '</b>' + (d === D.today ? '<em>Today</em>' : '') + '</p>' +
+				(list.length ? '<ul class="ez-rows">' + list.map(evRow).join('') + '</ul>' : '<p class="ez-soft ez-none">Nothing planned</p>') + '</li>';
+		}
+		return '<ol class="ez-week">' + out + '</ol>';
+	}
+
+	function listView(all) {
+		var up = all.filter(function (e) { return e.date >= D.today; });
+		if (!up.length) { return '<p class="ez-soft">Nothing planned yet. Your posts show here when they’re ready.</p>'; }
+		var out = '', last = '';
+		up.forEach(function (e) {
+			if (e.date !== last) {
+				out += (last ? '</ul>' : '') + '<h3 class="ez-date">' + esc(longDay(e.date)) + (e.date === D.today ? ' <span class="ez-soft">(today)</span>' : '') + '</h3><ul class="ez-rows">';
+				last = e.date;
+			}
+			out += evRow(e);
+		});
+		return '<div class="ez-list">' + out + '</ul></div>';
+	}
+
+	/** The first and last day the calendar can move to: what's on the page, and never before 30 days ago. */
+	function bounds(all) {
+		var lo = addDays(D.today, -30), hi = addDays(D.today, 60);
+		if (all.length && all[0].date < lo) { lo = all[0].date; }
+		if (all.length && all[all.length - 1].date > hi) { hi = all[all.length - 1].date; }
+		return { lo: lo, hi: hi };
+	}
+
+	function calSetup() {
+		if (T.cal) { return; }
+		var v = remember('scout_social_view');
+		T.cal = { view: /^(week|month|list)$/.test(v || '') ? v : (window.innerWidth < 600 ? 'week' : 'month'), at: D.today, pick: D.today };
+	}
+
+	function calendar() {
+		calSetup();
+		var all = events();
+		var v = T.cal.view;
+		var seg = '<div class="ez-seg" role="group" aria-label="Show the calendar">' + VIEWS.map(function (x) {
+			return '<button type="button" class="ez-seg-btn' + (v === x[0] ? ' is-on' : '') + '" aria-pressed="' + (v === x[0]) + '" data-view="' + x[0] + '">' + x[1] + '</button>';
+		}).join('') + '</div>';
+		var nav = '';
+		if (v !== 'list') {
+			var b = bounds(all);
+			var start = v === 'month' ? monthOf(T.cal.at) : weekOf(T.cal.at);
+			var end = v === 'month' ? addDays(addMonths(start, 1), -1) : addDays(start, 6);
+			var now = v === 'month' ? monthOf(D.today) === start : weekOf(D.today) === start;
+			var same = start.slice(0, 7) === end.slice(0, 7);
+			var label = v === 'month' ? says(start, { month: 'long', year: 'numeric' }) : says(start, { month: 'short', day: 'numeric' }) + ' to ' + (same ? dayOf(end).getUTCDate() : says(end, { month: 'short', day: 'numeric' }));
+			var unit = v === 'month' ? 'month' : 'week';
+			nav = '<div class="ez-cal-nav"><button type="button" class="ez-nav-btn" data-cal="-1" aria-label="Earlier ' + unit + '"' + (start > b.lo ? '' : ' disabled') + '><span aria-hidden="true">‹</span></button>' +
+				'<p class="ez-cal-label" aria-live="polite">' + esc(label) + '</p>' +
+				'<button type="button" class="ez-nav-btn" data-cal="1" aria-label="Later ' + unit + '"' + (end < b.hi ? '' : ' disabled') + '><span aria-hidden="true">›</span></button>' +
+				(now ? '' : '<button type="button" class="ez-link" data-cal="0">Back to this ' + unit + '</button>') + '</div>';
+		}
+		return '<section class="ez-card ez-cal" aria-labelledby="ez-cal-h"><div class="ez-card-top"><h2 id="ez-cal-h">Your calendar</h2>' + seg + '</div>' + nav +
+			(v === 'month' ? monthView(all) : v === 'week' ? weekView(all) : listView(all)) + '</section>';
+	}
+
+	/** Redraw only the calendar, and keep focus on the button that was pressed. */
+	function calDraw(sel) {
+		var sec = root.querySelector('.ez-cal');
+		if (!sec) { draw(); return; }
+		sec.outerHTML = calendar();
+		var el = root.querySelector(sel);
+		if (!el || el.disabled) { el = root.querySelector('.ez-cal [data-cal]:not([disabled])') || root.querySelector('.ez-cal .ez-seg-btn.is-on'); }
+		if (el) { el.focus({ preventScroll: true }); }
+	}
+
+	function calMove(n) {
+		var v = T.cal.view;
+		if (n === 0) { T.cal.at = D.today; T.cal.pick = D.today; return; }
+		if (v === 'week') { T.cal.at = addDays(weekOf(T.cal.at), 7 * n); return; }
+		T.cal.at = addMonths(T.cal.at, n);
+		var m = T.cal.at.slice(0, 7);
+		var hit = events().filter(function (e) { return e.date.slice(0, 7) === m; })[0];
+		T.cal.pick = D.today.slice(0, 7) === m ? D.today : hit ? hit.date : T.cal.at;
+	}
+
+	/* ---------- How their posts did ---------- */
+
+	function chg(n) {
+		return n.change ? '<span class="ez-chg is-' + esc(n.dir || 'same') + '"><i aria-hidden="true"></i>' + esc(n.change) + '</span>' : '';
+	}
+
+	function stat(n, more) {
+		return '<li class="ez-stat"><b class="ez-stat-n">' + esc(n.value) + '</b><span class="ez-stat-l">' + esc(n.label) + '</span>' + chg(n) + (more ? '<span class="ez-soft ez-small">' + esc(n.about) + '</span>' : '') + '</li>';
+	}
+
+	var FIRST = ['views', 'engagement', 'followers', 'actions', 'reach', 'clicks', 'posts'];
+
+	function reportCard() {
+		var r = (D.reports || [])[0];
+		if (!r) {
+			return '<section class="ez-card ez-rep" aria-labelledby="ez-rep-h"><h2 id="ez-rep-h">How your posts are doing</h2><p class="ez-soft">Your first monthly report shows here after your first full month of posts.</p></section>';
+		}
+		var top = r.numbers.slice().sort(function (a, b) { return FIRST.indexOf(a.key) - FIRST.indexOf(b.key); }).slice(0, 3);
+		return '<section class="ez-card ez-rep" aria-labelledby="ez-rep-h"><h2 id="ez-rep-h">How your posts did in ' + esc(r.month) + '</h2>' +
+			'<ul class="ez-stats">' + top.map(function (n) { return stat(n, false); }).join('') + '</ul>' +
+			'<button type="button" class="ez-btn ez-other" data-go="report:' + esc(r.ym) + '">See the full report</button></section>';
+	}
+
+	function report(ym) {
+		var list = D.reports || [];
+		var i = Math.max(0, list.map(function (r) { return r.ym; }).indexOf(ym));
+		var r = list[i];
+		if (!r) {
+			return back() + '<h1 tabindex="-1">How your posts are doing</h1><div class="ez-card"><p>Your first monthly report shows here after your first full month of posts.</p></div>' + help();
+		}
+		var older = list[i + 1], newer = list[i - 1];
+		var swap = older || newer ? '<div class="ez-cal-nav">' +
+			(older ? '<button type="button" class="ez-back" data-swap="report:' + esc(older.ym) + '"><span aria-hidden="true">‹</span> ' + esc(older.month) + '</button>' : '') +
+			(newer ? '<button type="button" class="ez-back ez-later" data-swap="report:' + esc(newer.ym) + '">' + esc(newer.month) + ' <span aria-hidden="true">›</span></button>' : '') + '</div>' : '';
+		return back() + showToast() + '<h1 tabindex="-1">How your posts did in ' + esc(r.month) + '</h1>' + swap +
+			(r.note ? '<div class="ez-words"><b>Our note</b><p>' + esc(r.note) + '</p></div>' : '') +
+			'<section class="ez-card" aria-labelledby="ez-nums"><h2 id="ez-nums">The month in numbers</h2><ul class="ez-stats is-full">' + r.numbers.map(function (n) { return stat(n, true); }).join('') + '</ul></section>' +
+			(r.networks.length ? '<section class="ez-card" aria-labelledby="ez-nets"><h2 id="ez-nets">By network</h2><ul class="ez-rows ez-nets">' + r.networks.map(function (n) {
+				return '<li><b>' + esc(n.name) + '</b><ul>' + n.numbers.map(function (x) {
+					return '<li><span class="ez-net-v">' + esc(x.value) + '</span> ' + esc(x.after) + chg(x) + '</li>';
+				}).join('') + '</ul></li>';
+			}).join('') + '</ul></section>' : '') +
+			(r.top.length ? '<section class="ez-card" aria-labelledby="ez-top"><h2 id="ez-top">Your top posts</h2><ol class="ez-rows ez-top">' + r.top.map(function (t) {
+				return '<li><div class="ez-row is-static' + (t.img ? '' : ' no-pic') + '">' + (t.img ? thumb(t.img, '') : '') + '<span class="ez-row-text"><b>' + esc([t.net, t.day].filter(Boolean).join(', ')) + '</b>' +
+					'<span>' + (t.words ? '“' + esc(t.words) + '”' : 'A post with no words') + '</span>' +
+					'<span class="ez-top-nums">' + t.numbers.map(function (x) { return '<span>' + esc(x.value + ' ' + x.after) + '</span>'; }).join('') + '</span>' +
+					(t.link ? '<a class="ez-out" href="' + esc(t.link) + '" target="_blank" rel="noopener">See it on ' + esc(t.net || 'the network') + '</a>' : '') + '</span></div></li>';
+			}).join('') + '</ol></section>' : '') +
+			'<p class="ez-soft ez-small ez-source">These numbers come from each network’s own counts, so they can differ a little from what you see in the apps.</p>' + help();
 	}
 
 	function plans() {
@@ -220,7 +430,7 @@
 		var waiting = waitingKey(p.key);
 		var open = T.open[p.key] || '';
 		var out = itemBar(p.key) + showToast() + '<h1 tabindex="-1">' + esc(p.title) + '</h1>' +
-			'<p class="ez-lead">' + (p.past ? 'It was set to go out on <b>' + esc(p.when) + '</b>. We’ll pick a new day once you answer.' : 'It goes out on <b>' + esc(p.when) + '</b>.') + '</p>' +
+			'<p class="ez-lead">' + (p.past ? 'It was set to go out on <b>' + esc(p.when) + '</b>.' + (waiting ? ' We’ll pick a new day once you answer.' : '') : 'It goes out on <b>' + esc(p.when) + '</b>.') + '</p>' +
 			(p.updated ? '<p class="ez-flag">We changed this post since you last saw it. Please look again.</p>' : '') +
 			media(p.media, p.tall) +
 			(p.words ? '<div class="ez-words"><b>The words with it</b><p>' + esc(p.words) + '</p></div>' : '');
@@ -346,8 +556,8 @@
 		var name = i < 0 ? go : go.slice(0, i);
 		var arg = i < 0 ? '' : go.slice(i + 1);
 		switch (name) {
-			case 'posts': return posts();
 			case 'plans': return plans();
+			case 'report': return report(arg);
 			case 'ask': return ask();
 			case 'photos': return photos(arg);
 			case 'item': return item(arg);
@@ -361,7 +571,9 @@
 
 	function cur() { return stack[stack.length - 1]; }
 	function draw() {
-		root.innerHTML = screen(cur());
+		var go = cur();
+		root.className = 'ez' + (go === 'home' || go === 'posts' ? ' is-wide' : '');
+		root.innerHTML = screen(go);
 		var h = root.querySelector('h1');
 		if (h) { h.focus({ preventScroll: true }); }
 	}
@@ -527,6 +739,10 @@
 			show(d.go, cur() === 'failed');
 			return;
 		}
+		if (d.view) { T.cal.view = d.view; remember('scout_social_view', d.view); calDraw('[data-view="' + d.view + '"]'); return; }
+		if (d.cal) { calMove(Number(d.cal)); calDraw('[data-cal="' + d.cal + '"]'); return; }
+		if (d.pick) { T.cal.pick = d.pick; calDraw('[data-pick="' + d.pick + '"]'); return; }
+		if (d.swap) { show(d.swap, true); return; }
 		if (d.do) { answer(d.do, d.key, ''); return; }
 		if (d.openbox) { T.open[d.key] = d.openbox; T.need = false; draw(); var t = root.querySelector('textarea'); if (t) { t.focus(); } return; }
 		if (d.shut) { delete T.open[d.shut]; T.need = false; draw(); return; }

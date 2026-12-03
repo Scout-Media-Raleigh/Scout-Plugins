@@ -1,7 +1,7 @@
 <?php
 /**
  * Plugin Name:       Scout Social Center
- * Description:       The Social center: a private page on the client's own site, /social-center/, that opens on what needs them. Click through to say yes to each social post and each month's plan, send photos and videos, ask for a post and see where each request stands. Opens from a private link per reviewer, with no password. Comes with The Whole System.
+ * Description:       The Social center: a private page on the client's own site, /social-center/, that opens on what needs them. Click through to say yes to each social post and each month's plan, see them on a calendar by week, by month or one by one, read how last month went, send photos and videos, and ask for a post. Opens from a private link per reviewer, with no password. Comes with The Whole System.
  * Version:           0.2.0
  * Requires at least: 6.5
  * Requires PHP:      8.0
@@ -36,6 +36,7 @@ require_once __DIR__ . '/includes/class-scout-admin-ui.php';
 require_once __DIR__ . '/includes/store.php';
 require_once __DIR__ . '/includes/strip.php';
 require_once __DIR__ . '/includes/plan.php';
+require_once __DIR__ . '/includes/report.php';
 require_once __DIR__ . '/includes/inbox.php';
 require_once __DIR__ . '/includes/access.php';
 require_once __DIR__ . '/includes/page.php';

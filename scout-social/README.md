@@ -1,19 +1,35 @@
 # Scout Social Center
 
 A private page on the client's own site, **`/social-center/`**, where they say yes to the social
-posts and month plans Scout made for them, send photos and videos, and ask for posts. It opens on
-what needs them, like a small dashboard, and every row clicks through to one clear choice. Built
-for a busy owner on a phone: one link, no password, plain words.
+posts and month plans Scout made for them, see them on a calendar, read how last month went, send
+photos and videos, and ask for posts. It opens on what needs them, like a small dashboard, and
+every row clicks through to one clear choice. Built for a busy owner on a phone: one link, no
+password, plain words.
 
 Comes with **The Whole System**. Spec and build order: [`docs/social-review-spec.md`](../docs/social-review-spec.md).
-The Vista Social sync is a later step; for now Scout imports posts and plans by file.
+Vista Social stays the engine: posts are scheduled and published there, and its numbers fill the
+monthly report. For now Scout imports posts, plans and reports by file; the live sync is a later step.
 
 ## What the reviewer sees
 
 - **Home.** "Hi Name." and how much is waiting: "5 things need you. It takes about 3 minutes."
   A **Needs you** card lists each post, plan and photo ask in date order, with **Start with the
-  first one**. Under it, four tiles: **Your posts**, **Your plans**, **Ask us for a post** and
-  **Send us photos**, each with a one-line status.
+  first one**. Then **Your calendar**, **How your posts did in {month}**, and three tiles: **Your
+  plans**, **Ask us for a post** and **Send us photos**, each with a one-line status. On a wide
+  screen the calendar sits under Needs you and the report and tiles sit beside them; on a phone
+  it is one column in that order.
+- **Your calendar.** Three ways to see it: **Week** (seven days, each post with its picture, time
+  and status), **Month** (a grid with a mark on each day that has something, a legend in words,
+  and the tapped day's posts under it) and **One by one** (everything from today on, by date).
+  Planned ideas from a month plan show on days that have no post yet, marked as ideas; one that
+  needs a photo from them says so. Arrows move a week or a month, from 30 days back to the last
+  thing planned. Every post opens. A phone starts on Week, a wider screen on Month, and the page
+  remembers the last view picked on that device.
+- **How your posts did.** The newest monthly report on Home: three big numbers (times seen;
+  likes, comments and shares; new followers, or what that month has) with the change from the
+  month before in words ("About 1.8 times as many as October"). **See the full report** opens the
+  month: Scout's note, every number with one sentence on what it counts, each network, the top
+  posts with links, and arrows to the months before.
 - **A post.** "Here's a post for Instagram. It goes out on Friday, December 4." The whole picture
   at its own shape, never cropped, and the words with it. **Yes, post it**, **Ask for a change**
   (a note is required) or **Don't post it** (a reason is optional). A bar on top says "1 of 5",
@@ -60,8 +76,9 @@ The Vista Social sync is a later step; for now Scout imports posts and plans by 
    they arrive.
 4. **Copy notes for the client repo:** their words, dated, ready for the client repo's inputs or
    critique log (content playbook 2.2).
-5. **Month plans**, **Reviewers** and the links switch, **Campaign goals**, **Import posts and
-   plans**, **Help number**, **Remove every post and plan**, and **Where this shows**.
+5. **Month plans**, **Monthly reports** (each month's totals, with **Remove this report**),
+   **Reviewers** and the links switch, **Campaign goals**, **Import posts, plans and reports**,
+   **Help number**, **Remove every post and plan**, and **Where this shows**.
 
 The screen is filed under Scout tools by its name (Site Standard rule 40).
 
@@ -76,7 +93,7 @@ admin email on white-label sites. Set `SCOUT_SOCIAL_NOTIFY` in `wp-config.php`, 
 ### Import format
 
 Upload `posts.json`, or a `.zip` with `posts.json` at the top and the pictures beside it. It can
-hold posts, month plans or both.
+hold posts, month plans, monthly reports or any mix.
 
 ```json
 {
@@ -107,6 +124,21 @@ hold posts, month plans or both.
         { "date": "2027-01-29", "what": "A winter wedding", "need": "a winter wedding" }
       ]
     }
+  ],
+  "report": [
+    {
+      "month": "2026-11",
+      "totals": { "views": 8400, "engagement": 160, "actions": 610, "followers": 14, "posts": 6 },
+      "before": { "engagement": 90 },
+      "networks": [
+        { "network": "instagram", "views": 5200, "engagement": 110, "followers": 9, "before": { "views": 2300, "engagement": 41 } },
+        { "network": "google", "views": 1300, "actions": 610 }
+      ],
+      "top": [
+        { "network": "instagram", "date": "2026-11-18", "words": "Thanksgiving at our place", "views": 820, "engagement": 14, "img": "tg-carousel.jpg", "link": "https://www.instagram.com/p/example/" }
+      ],
+      "note": "Your Thanksgiving posts were seen more than anything else this month."
+    }
   ]
 }
 ```
@@ -133,6 +165,25 @@ Plans:
   `photo` (a picture from the zip or a link), `network`, and `need` (what photo you need from
   them, which turns the row into a photo ask).
 
+Reports:
+
+- `month`: `YYYY-MM`. One report per month; import the same month again to replace it. The last
+  12 months stay.
+- `totals`: whole numbers, any of `views` (times seen), `reach` (different people; only a
+  figure the network gives for the whole month, never daily reach added up), `engagement` (likes,
+  comments, shares and saves), `actions` (calls, directions, website visits and messages from a
+  Google listing; never mixed into engagement), `clicks` (link clicks), `followers` (the change
+  in the month: last count minus last month's last count) and `posts`.
+- `before`: the same numbers for the month before. The page says the change in words only where
+  `before` has the number, so leave a number out when a network joined partway through last month.
+- `networks`: optional. One row per network with its own numbers and its own `before`.
+- `top`: optional, up to 5. `network`, `date`, `words` (the start of the caption), `views`,
+  `engagement`, `img` (a picture from the zip or a link; left out, the row shows without one)
+  and `link` (`https://` only).
+- `note`: optional. One or two full sentences from Scout, shown first.
+- Scout's routine builds the report from Vista Social's numbers so the math is the same every
+  month. The page says the numbers come from each network's own counts.
+
 ## Photos and videos they send
 
 - Each file is checked by what is inside it, not its name: JPG, PNG, WebP, GIF, MP4, MOV or WebM,
@@ -154,10 +205,13 @@ Plans:
   address, never in search or the sitemap. Scout Core's Change log is paused while they are
   written.
 - Activity for To do and the email is the `scout_social_events` option, capped at 400 lines.
+- Monthly reports are the `scout_social_reports` option, the last 12 months, with any top-post
+  pictures in `uploads/scout-social/`. They hold the business's own totals, nothing about a visitor.
+- The calendar view a reviewer picks is kept in their own browser (`localStorage`), never sent.
 - A daily check removes posts with their pictures 30 days after they go out, plans 30 days after
   their month ends, and requests, sent files and finished activity after 90 days.
-- Deleting the plugin removes every post, plan, request, answer, picture, sent file, reviewer
-  and setting.
+- Deleting the plugin removes every post, plan, report, request, answer, picture, sent file,
+  reviewer and setting.
 - Hook: `scout_social_answered( $post_id, $what, $note, $who )` fires after each answer to a post.
 
 ## What this feature needs from the theme
@@ -182,7 +236,7 @@ Plans:
 |---|---|---|
 | `scout_social_center` | Keeps a reviewer signed in to the Social center after they open their private link, so the link can drop out of the address bar. Set only on /social-center/, never on the rest of the site | 180 days, or until Scout makes the reviewer a new link |
 
-Only the people Scout gives a private link to ever see the Social center. It loads no tracking, no analytics and no fonts from other sites, and Google is told not to list it.
+Only the people Scout gives a private link to ever see the Social center. It loads no tracking, no analytics and no fonts from other sites, and Google is told not to list it. The page remembers which calendar view a reviewer picked (Week, Month or One by one) in their own browser; that choice is never sent to the site. Monthly reports hold the business's own totals from each network, nothing about any visitor.
 
 Source: `visitor-data.json`. Edit that file, then run `php tools/visitor-data.php`.
 <!-- visitor-data:end -->

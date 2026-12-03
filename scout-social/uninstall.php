@@ -1,7 +1,7 @@
 <?php
 /**
- * Deleting the plugin removes every post, plan, request, answer, reviewer, setting, picture
- * and sent photo or video it kept.
+ * Deleting the plugin removes every post, plan, report, request, answer, reviewer, setting,
+ * picture and sent photo or video it kept.
  *
  * @package Scout_Social
  */
@@ -37,7 +37,7 @@ if ( is_dir( $scout_social_dir ) ) {
 	}
 }
 
-foreach ( array( 'scout_social_settings', 'scout_social_reviewers', 'scout_social_routes', 'scout_social_events' ) as $scout_social_option ) {
+foreach ( array( 'scout_social_settings', 'scout_social_reviewers', 'scout_social_routes', 'scout_social_events', 'scout_social_reports' ) as $scout_social_option ) {
 	delete_option( $scout_social_option );
 }
 wp_clear_scheduled_hook( 'scout_social_daily' );
