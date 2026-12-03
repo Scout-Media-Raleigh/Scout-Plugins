@@ -29,6 +29,7 @@ approvals, notes, uploads and requests (see "Step 2"). Step 2 is a mockup waitin
 | Pilot | **The first client to pilot it.** One site per brand, so a multi-brand owner gets one page per brand. |
 | Reminder emails (Joy, 2026-12-03) | **From Scout, team@scoutraleigh.com, in Scout's branding.** The ask comes from us, and replies land in our inbox. |
 | How far reviewers see (Joy, 2026-12-03) | **The next 60 days, plus the last 30.** Older posts leave the page, which matches pictures being deleted 30 days after a post goes out. |
+| Client view (Joy, 2026-12-03) | **One question per screen, for someone who has never used a website.** Joy asked to "dummy proof it" and make it "extremely child friendly/old person friendly". See "Client view" below. It replaces the client-facing parts of "What the client sees" and step 2's four-part switch. Campaigns and Approve all stay on Scout's side only. |
 
 ## The plugin
 
@@ -40,7 +41,75 @@ approvals, notes, uploads and requests (see "Step 2"). Step 2 is a mockup waitin
   when there are any. Operators get a **Social review** screen under Scout tools for settings and
   reviewers.
 
+## Client view: one question at a time (Joy, 2026-12-03)
+
+Joy, on the step 2 mockup: "can we rethink this and dummy proof it... it needs to be extremely
+child friendly/old person friendly", then "the client view of it". Scout's side (To do, emails,
+the operator screen, the sync) does not change. Clickable mockup: Scout-Internal
+`ops/social-review/README.md`.
+
+**Home.** Their logo, "Hi Pat.", what needs them and how long it takes ("We need your OK on 4
+things. It takes about 2 minutes."), and one big **Start** button. Under it, four plain buttons:
+**Ask us for a post**, **Send us photos**, **See what's coming up**, **Call or text us**. When
+nothing waits: a big check and "You're all set. Nothing needs you right now."
+
+**Start** walks through everything waiting, soonest first, one per screen, with "1 of 4" and a
+progress bar:
+
+- **A post:** "Here's a post for Instagram. It goes out on Friday, December 4." The picture,
+  whole. "The words with it:" and the caption. "Can we post it?" **Yes, post it** or **No**. After
+  No: "OK. What should we do?" **Change something** (a box: "What should we change?") or
+  **Don't post it** ("Want to tell us why? You can skip this.").
+- **A month's plan:** "Here's our plan for January." The goal in one sentence and each planned post
+  as a picture, a date and a few words ("Photo needed" where we need one). "You'll still see each
+  post before it goes out." **Yes, looks good** or **No, change something**.
+- **A photo we need:** "Can you send us a photo? For a post on Friday, January 29, we need a photo
+  of a winter wedding." **Yes, send photos** or **I don't have one**.
+- After every answer a thank-you screen says what happens next ("We'll post it on Friday,
+  December 4.") with **Next** and **Oops, take that back**. After five answers it offers a break:
+  **Keep going** or **Stop for now**. At the end: "All done. Thank you." and "To come back, tap the
+  same link in your text."
+
+**Send us photos:** Choose photos, see them, then "Are there people in these photos?" (No people /
+Yes). If yes: "Is everyone OK being posted online? If there are kids, a parent has to say yes."
+(Yes, everyone is OK / No, or I'm not sure). Then "What are they from?" (can skip). "Not sure"
+keeps the photos and marks the people in them not to be posted. A file over the host's upload
+limit says "That video is too big to send here. Call us and we'll help you send it."
+
+**Ask us for a post:** one box, "What should we post about?", with the date in their own words
+("Our Valentine's dinner, before February 14"), then "Do you have photos for it?". No date picker
+and no channel checkboxes: Scout picks where it goes and asks by phone or text if anything is
+unclear.
+
+**See what's coming up:** their posts with a plain status ("Waiting for your OK", "You said yes",
+"We're changing it", "Not posting"), each month of the plan, and the things they asked for with
+**Ask how it's going**.
+
+**Rules for every screen:**
+
+1. One question per screen, two big choices, the main one first. A third choice only comes one
+   screen later.
+2. Words say what happens: "Yes, post it", "Send us photos". No "approve", "upload", "request",
+   "campaign", "files", "submit" or Vista words.
+3. 20px words, 30px questions, full-width 64px buttons, no small grey text, no uppercase labels.
+4. **Back** at the top and "Stuck? Call or text us" with Scout's number at the foot of every
+   screen. The phone's own back button goes back one screen and never leaves the page.
+5. Every new screen starts at the top, with its question focused for screen readers.
+6. Text boxes say "You can type, or tap the microphone on your keyboard and just say it." An empty
+   Send gets a calm nudge, never a red error. Typing is kept if they go back.
+7. Status is a word and a mark (✓, ✗), never color alone.
+
+**Gone from the client's view:** List, Calendar and Campaigns, the filter, Approve all, step 2's
+Plan, Posts, Requests and Files switch, date pickers, checkboxes, drop-downs and the link box.
+
+**Build note.** Step 1 (0.1.0) is not released, so its client page (`review.js`, `review.css`)
+is rewritten to this flow before the first release and no client ever sees the old one. The
+server side stays: storage, the import, the private link and cookie, and the answer endpoint, with
+new actions for plan answers, photo asks, requests and uploads.
+
 ## What the client sees
+
+(Step 1 as first built. The client-facing parts are replaced by "Client view" above.)
 
 Address: `/social-review/` on their own site. Opens from a private link (see Access).
 
@@ -179,7 +248,7 @@ quarterly social package, the first one due mid December. That package is the fi
 page shows. Clickable mockup for Joy, with the pilot's real photos: Scout-Internal
 `ops/social-review/README.md`.
 
-**One private page, four parts.** The same link and cookie as step 1. A switch at the top:
+**One private page, four parts** (replaced for the client by "Client view" above; the plan, requests and files below stay). The same link and cookie as step 1. A switch at the top:
 **Plan · Posts · Requests · Files**, each with a count of what waits on the client. Posts is the
 step 1 review. Inside Posts, the List, Calendar and Campaigns choice becomes a "Show as" menu so
 there is never a switch inside a switch. The top line names what needs them first: "Your January
