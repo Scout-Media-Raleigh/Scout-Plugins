@@ -39,6 +39,7 @@ $map = array(
 	'example-companion'                       => array( 'Import pages', 'build' ),
 	'scout-build'                             => array( 'Setup & Tools', 'build' ),
 	'example-companion-setup'                 => array( 'Menus', 'build' ),
+	'scout-social-setup'                      => array( 'Social center setup', 'build' ), // Scout tools by its name (rule 40).
 	'example-companion-sync'                  => array( 'Content', 'build' ),
 	'scout-events-import'                     => array( 'Add from spreadsheet', 'business' ), // Plus staff screens stay in their section.
 	'scout-members-import'                    => array( 'Import members', 'business' ),
