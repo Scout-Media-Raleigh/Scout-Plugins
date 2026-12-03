@@ -1,10 +1,12 @@
 # Scout Social Center
 
-A private page on the client's own site, **`/social-center/`**, where they say yes to the social
-posts and month plans Scout made for them, see them on a calendar, read how last month went, send
-photos and videos, and ask for posts. It opens on what needs them, like a small dashboard, and
-every row clicks through to one clear choice. Built for a busy owner on a phone: one link, no
-password, plain words.
+A private page for each client on the site that runs the plugin (Scout's own), at
+**`/social/<address>/`**, where they say yes to the social posts and month plans Scout made for
+them, see them on a calendar, read how last month went, send photos and videos, and ask for posts.
+Each person on the client's list signs in with the link plus a 6-digit code emailed to them, so
+every answer, request and photo is logged under their name and email. It opens on what needs
+them, like a small dashboard, and every row clicks through to one clear choice. Built for a busy
+owner on a phone: one link, no password to remember, plain words.
 
 Comes with **The Whole System**. Spec and build order: [`docs/social-review-spec.md`](../docs/social-review-spec.md).
 Vista Social stays the engine: posts are scheduled and published there, and its numbers fill the
@@ -12,6 +14,13 @@ monthly report. For now Scout imports posts, plans and reports by file; the live
 
 ## What the reviewer sees
 
+- **Signing in.** Two short steps. "Sign in to see your posts.": they type their email and press
+  **Send me a code**. "Check your email.": they type the 6 numbers and press **Sign in**. The page
+  says the same thing whether or not the email is on the list, so it never tells anyone who is.
+  **Send a new code** and **Use a different email** sit under the box, with "Nothing came? Check
+  your spam folder." and the help number. After that the phone stays signed in.
+- **Who is signed in.** "Signed in as Sam Rivera (sam@example.com). Sign out" sits on
+  Home on a phone and at the bottom of the sidebar on a laptop.
 - **Home.** "Hi Name." and how much is waiting: "5 things need you. It takes about 3 minutes."
   A **Needs you** card lists each post, plan and photo ask in date order, with **Start with the
   first one**. Then **Your calendar**, **How your posts did in {month}**, and three tiles: **Your
@@ -71,19 +80,34 @@ monthly report. For now Scout imports posts, plans and reports by file; the live
 
 ## Who can open it
 
-- **Reviewers:** each one has a private link, `/social-center/?k=<key>`, made on Social center
-  setup. Only a hash of the key is stored, so a lost link is replaced, never shown again. The
-  first visit swaps the key for a cookie set only on `/social-center/`, and the key drops out of
-  the address bar. **Make a new link** signs out every browser that used the old one.
-- **Links start off.** Until an operator turns reviewer links on for the site, only Scout can
-  open the page. Turn them on when Joy says the work is ready to show.
-- **Scout's operators** who are signed in see the page as a preview. Their answers change the page
-  and show in To do, and send no email.
-- Anyone else gets "This link has stopped working." with the help number, and nothing else.
+- **One link per client, one list of people per client.** Scout adds each person by name and
+  email on the client's setup screen. Everyone at that client uses the same link,
+  `/social/<address>/`, and signs in as themselves.
+- **The code.** 6 digits, sent by email, good for 15 minutes and for one sign-in. Five wrong tries
+  and it stops working. One email address can ask for a new code once a minute and 5 times an
+  hour, and one network can make 30 tries an hour. Only a hash of the code is stored.
+- **Staying signed in.** A cookie set only on that client's address keeps them signed in for 90
+  days after their last visit. It is signed for that client, so it never opens another client's
+  page. **Sign them out** on the setup screen ends every session that person has; **Remove**
+  takes them off the list.
+- **Sign-in starts off for a new client.** Until an operator turns it on, only Scout can open the
+  page. Turn it on when the work is ready to show.
+- **Scout's operators** who are signed in see any client's page as a preview. Their answers change
+  the page and show in To do, and send no email.
+- Anyone else, on any address, sees the same sign-in screen, and no code is ever sent for an
+  email or an address that is not on a list.
+- Every answer, request, photo and "how's it going" carries the person's name and email, on the
+  item itself, in To do and in Scout's email.
 
 ## Setup (operators only)
 
-**Scout → Scout tools → Social center setup.** It opens on what needs doing (Site Standard rule 39):
+**Scout → Scout tools → Social center setup.** It opens on the **Clients** list: each client's
+name, address, how many people, whether sign-in is on, and how much is new. **Add a client** takes
+the name as they say it and an optional address (made from the name when left blank). **Help
+number** is the one phone line every client page shows.
+
+Each client opens its own screen, "Social center: {name}", which opens on what needs doing (Site
+Standard rule 39):
 
 1. **New from the client:** every answer, request and upload since the last check, with **Done**
    and **Mark all done**. Each one is also a row in **To do** for operators.
@@ -94,16 +118,26 @@ monthly report. For now Scout imports posts, plans and reports by file; the live
 4. **Copy notes for the client repo:** their words, dated, ready for the client repo's inputs or
    critique log (content playbook 2.2).
 5. **Month plans**, **Monthly reports** (each month's totals, with **Remove this report**),
-   **Reviewers** and the links switch, **Campaign goals**, **Import posts, plans and reports**,
-   **Help number**, **Remove every post and plan**, and **Where this shows**.
+   **People and sign-in** (their link with **Copy the link**, each person with when they last
+   opened it, **Sign them out** and **Remove**, **Add person**, and **Turn sign-in on/off**),
+   **Campaign goals**, **Import posts, plans and reports**, **Client name and logo**, **Remove
+   every post and plan**, **Remove this client**, and **Where this shows**.
+
+Nothing on these screens sends anything to a client. Scout sends the link when the work is ready
+to show.
 
 The screen is filed under Scout tools by its name (Site Standard rule 40).
 
 ### Email
 
-One email per batch of client activity, sent 10 minutes after the last answer so a run of
-answers arrives together. It names the site, lists each answer with the client's words, and links
-to the setup screen. It goes to `team@scoutraleigh.com` on Scout-branded sites and to the site's
+**Sign-in codes** go from the site to the person who asked: "123456 is your Social center code",
+with their first name, the client's name, how long it works, and "Didn't ask for it? You can
+ignore this email." Codes only arrive if the site's email is set up to send (Scout Core's Email
+screen); test it before turning sign-in on.
+
+**To Scout:** one email per batch of client activity, sent 10 minutes after the last answer so a
+run of answers arrives together, one email per client. It names the client, lists each answer
+with the person's name, email and words, and links to that client's setup screen. It goes to `team@scoutraleigh.com` on Scout-branded sites and to the site's
 admin email on white-label sites. Set `SCOUT_SOCIAL_NOTIFY` in `wp-config.php`, or use the
 `scout_social_notify_to` filter, to send it somewhere else. Preview answers send no email.
 
@@ -217,18 +251,24 @@ Reports:
 
 ## Where the data lives
 
+- Clients are the `scout_social_clients` option (address, name, logo, sign-in switch, campaign
+  goals). People are the `scout_social_reviewers` option, each with their client. Every post,
+  plan, request and sent file carries its client in `_ss_client`, and the client's page only ever
+  reads its own.
+- Sign-in codes and the request counters are short-lived transients holding hashes, never the
+  code or an IP address.
 - Posts, plans, requests and sent files are private items (`scout_social_post`,
   `scout_social_plan`, `scout_social_ask`, `scout_social_file`): no screen of their own, no
   address, never in search or the sitemap. Scout Core's Change log is paused while they are
   written.
 - Activity for To do and the email is the `scout_social_events` option, capped at 400 lines.
-- Monthly reports are the `scout_social_reports` option, the last 12 months, with any top-post
+- Monthly reports are one option per client, `scout_social_reports__<address>`, the last 12 months, with any top-post
   pictures in `uploads/scout-social/`. They hold the business's own totals, nothing about a visitor.
 - The calendar view a reviewer picks is kept in their own browser (`localStorage`), never sent.
 - A daily check removes posts with their pictures 30 days after they go out, plans 30 days after
   their month ends, and requests, sent files and finished activity after 90 days.
-- Deleting the plugin removes every post, plan, report, request, answer, picture, sent file,
-  reviewer and setting.
+- **Remove this client** removes that client's posts, plans, reports, requests, sent files,
+  people and activity. Deleting the plugin removes everything, for every client.
 - Hook: `scout_social_answered( $post_id, $what, $note, $who )` fires after each answer to a post.
 
 ## What this feature needs from the theme
@@ -238,23 +278,25 @@ Reports:
   (`assets/fonts/`, SIL Open Font License). It uses Scout's Dashboard design branch
   (`tools/admin-kit/DESIGN.md`), with the tokens read from this plugin's copy of the admin kit, and the business name and logo (Scout Core's Business info and
   DESIGN.md logo, else the custom logo, else the site icon).
-- **Where it lands:** its own address, `/social-center/`. Nothing is added to other pages.
+- **Where it lands:** one address per client, `/social/<address>/`. Nothing is added to other
+  pages. A site can change the first part with `SCOUT_SOCIAL_BASE` in `wp-config.php`.
 
 <!-- visitor-data:start -->
 ## Visitor data
 
 | What | Where it is kept | How long | Shared with |
 |---|---|---|---|
-| Each reviewer's name and email, typed in by Scout, and when they last opened the page (When Scout adds a reviewer on Social center setup) | This site's database (the scout_social_reviewers option) | Until Scout removes the reviewer | Nobody. The email address never leaves the site |
-| Each answer to a post or a month plan (yes, a change, don't post it, or no photo), the reviewer's note, their name and the time (When a reviewer answers a post or plan) | This site's database, with the post or plan it answers, and in the Social center's activity list | With the post until it leaves the page, 30 days after it goes out. A plan leaves 30 days after its month ends. The line in the activity list leaves 90 days after the answer, once Scout marks it done | Scout's team: one email per batch of answers, and a row in the site's To do list for Scout's operators |
-| Requests for a post: the words the reviewer types, their name, the time, Scout's status and any word Scout adds back (When a reviewer asks for a post or asks how a request is going) | This site's database | 90 days after it was asked | Scout's team, by email and in To do |
-| Photos and videos the reviewer sends, with their answers about whether there are people in them and whether everyone is OK being posted, and what the photos are from (When a reviewer sends photos or videos) | A private folder on this site (uploads/scout-social/in) under random file names. Location data is taken out of every photo and video when it arrives | 90 days after it arrives, then deleted from the site. Scout copies the ones it needs into the client's own files first | Scout's team. Photos with people who are not cleared are never posted with those people in them |
+| Each person's name and email, typed in by Scout, which client they belong to, and when they last opened the page (When Scout adds a person on a client's Social center setup screen) | The database of the site that runs the Social center (Scout's own), in the scout_social_reviewers option | Until Scout removes the person or the client | Nobody. The site emails each person their own sign-in codes and nothing else |
+| Sign-in codes and request counts: a hash of each 6-digit code, how many tries are left, and a count of requests per email address and per network, kept as hashes (When someone types an email or a code on the sign-in screen) | The site's database, as short-lived entries | A code for 15 minutes or until it is used. The counts for 1 hour | Nobody |
+| Each answer to a post or a month plan (yes, a change, don't post it, or no photo), the person's note, their name and email, and the time (When a person answers a post or plan) | This site's database, with the post or plan it answers, and in the Social center's activity list | With the post until it leaves the page, 30 days after it goes out. A plan leaves 30 days after its month ends. The line in the activity list leaves 90 days after the answer, once Scout marks it done | Scout's team: one email per batch of answers, and a row in the site's To do list for Scout's operators |
+| Requests for a post: the words the person types, their name and email, the time, Scout's status and any word Scout adds back (When a person asks for a post or asks how a request is going) | This site's database | 90 days after it was asked | Scout's team, by email and in To do |
+| Photos and videos a person sends, with their name and email, their answers about whether there are people in them and whether everyone is OK being posted, and what the photos are from (When a person sends photos or videos) | A private folder on the site (uploads/scout-social/in) under random file names. Location data is taken out of every photo and video when it arrives | 90 days after it arrives, then deleted from the site. Scout copies the ones it needs into the client's own files first | Scout's team. Photos with people who are not cleared are never posted with those people in them |
 
 | Cookie | Why | How long |
 |---|---|---|
-| `scout_social_center` | Keeps a reviewer signed in to the Social center after they open their private link, so the link can drop out of the address bar. Set only on /social-center/, never on the rest of the site | 180 days, or until Scout makes the reviewer a new link |
+| `scout_social_center` | Keeps a person signed in to their client's Social center after they type the emailed code. Set only on that client's address (/social/<address>/), never on the rest of the site, and signed so it opens no other client's page | 90 days after their last visit, or until Scout signs them out or removes them |
 
-Only the people Scout gives a private link to ever see the Social center. It loads no tracking, no analytics and no fonts from other sites, and Google is told not to list it. The page remembers which calendar view a reviewer picked (Week, Month or One by one) in their own browser; that choice is never sent to the site. Monthly reports hold the business's own totals from each network, nothing about any visitor.
+Only the people Scout adds to a client's list can sign in, and each signs in as themselves with a code sent to their own email, so every answer is logged under their name. The sign-in screen looks the same for every email and every address, so it never shows who is on a list. The page loads no tracking, no analytics and no fonts from other sites, and Google is told not to list it. It remembers which calendar view a person picked (Week, Month or One by one) in their own browser; that choice is never sent to the site. Monthly reports hold the business's own totals from each network, nothing about any visitor.
 
 Source: `visitor-data.json`. Edit that file, then run `php tools/visitor-data.php`.
 <!-- visitor-data:end -->

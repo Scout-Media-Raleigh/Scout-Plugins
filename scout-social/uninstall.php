@@ -1,7 +1,8 @@
 <?php
 /**
- * Deleting the plugin removes every post, plan, report, request, answer, reviewer, setting,
- * picture and sent photo or video it kept.
+ * Deleting the plugin removes every client, post, plan, report, request, answer, person,
+ * setting, picture and sent photo or video it kept. Sign-in codes and counters are transients
+ * that end on their own within an hour.
  *
  * @package Scout_Social
  */
@@ -37,8 +38,13 @@ if ( is_dir( $scout_social_dir ) ) {
 	}
 }
 
-foreach ( array( 'scout_social_settings', 'scout_social_reviewers', 'scout_social_routes', 'scout_social_events', 'scout_social_reports' ) as $scout_social_option ) {
+foreach ( array( 'scout_social_settings', 'scout_social_reviewers', 'scout_social_routes', 'scout_social_events', 'scout_social_reports', 'scout_social_clients' ) as $scout_social_option ) {
 	delete_option( $scout_social_option );
+}
+// Each client's monthly reports: scout_social_reports__<address>.
+global $wpdb;
+foreach ( (array) $wpdb->get_col( $wpdb->prepare( "SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE %s", $wpdb->esc_like( 'scout_social_reports__' ) . '%' ) ) as $scout_social_option ) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+	delete_option( (string) $scout_social_option );
 }
 wp_clear_scheduled_hook( 'scout_social_daily' );
 wp_clear_scheduled_hook( 'scout_social_mail' );

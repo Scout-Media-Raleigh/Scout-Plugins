@@ -2,40 +2,47 @@
   "plugin": "scout-social",
   "items": [
     {
-      "what": "Each reviewer's name and email, typed in by Scout, and when they last opened the page",
-      "where": "This site's database (the scout_social_reviewers option)",
-      "kept": "Until Scout removes the reviewer",
-      "shared": "Nobody. The email address never leaves the site",
-      "when": "When Scout adds a reviewer on Social center setup"
+      "what": "Each person's name and email, typed in by Scout, which client they belong to, and when they last opened the page",
+      "where": "The database of the site that runs the Social center (Scout's own), in the scout_social_reviewers option",
+      "kept": "Until Scout removes the person or the client",
+      "shared": "Nobody. The site emails each person their own sign-in codes and nothing else",
+      "when": "When Scout adds a person on a client's Social center setup screen"
     },
     {
-      "what": "Each answer to a post or a month plan (yes, a change, don't post it, or no photo), the reviewer's note, their name and the time",
+      "what": "Sign-in codes and request counts: a hash of each 6-digit code, how many tries are left, and a count of requests per email address and per network, kept as hashes",
+      "where": "The site's database, as short-lived entries",
+      "kept": "A code for 15 minutes or until it is used. The counts for 1 hour",
+      "shared": "Nobody",
+      "when": "When someone types an email or a code on the sign-in screen"
+    },
+    {
+      "what": "Each answer to a post or a month plan (yes, a change, don't post it, or no photo), the person's note, their name and email, and the time",
       "where": "This site's database, with the post or plan it answers, and in the Social center's activity list",
       "kept": "With the post until it leaves the page, 30 days after it goes out. A plan leaves 30 days after its month ends. The line in the activity list leaves 90 days after the answer, once Scout marks it done",
       "shared": "Scout's team: one email per batch of answers, and a row in the site's To do list for Scout's operators",
-      "when": "When a reviewer answers a post or plan"
+      "when": "When a person answers a post or plan"
     },
     {
-      "what": "Requests for a post: the words the reviewer types, their name, the time, Scout's status and any word Scout adds back",
+      "what": "Requests for a post: the words the person types, their name and email, the time, Scout's status and any word Scout adds back",
       "where": "This site's database",
       "kept": "90 days after it was asked",
       "shared": "Scout's team, by email and in To do",
-      "when": "When a reviewer asks for a post or asks how a request is going"
+      "when": "When a person asks for a post or asks how a request is going"
     },
     {
-      "what": "Photos and videos the reviewer sends, with their answers about whether there are people in them and whether everyone is OK being posted, and what the photos are from",
-      "where": "A private folder on this site (uploads/scout-social/in) under random file names. Location data is taken out of every photo and video when it arrives",
+      "what": "Photos and videos a person sends, with their name and email, their answers about whether there are people in them and whether everyone is OK being posted, and what the photos are from",
+      "where": "A private folder on the site (uploads/scout-social/in) under random file names. Location data is taken out of every photo and video when it arrives",
       "kept": "90 days after it arrives, then deleted from the site. Scout copies the ones it needs into the client's own files first",
       "shared": "Scout's team. Photos with people who are not cleared are never posted with those people in them",
-      "when": "When a reviewer sends photos or videos"
+      "when": "When a person sends photos or videos"
     }
   ],
   "cookies": [
     {
       "name": "scout_social_center",
-      "why": "Keeps a reviewer signed in to the Social center after they open their private link, so the link can drop out of the address bar. Set only on /social-center/, never on the rest of the site",
-      "lasts": "180 days, or until Scout makes the reviewer a new link"
+      "why": "Keeps a person signed in to their client's Social center after they type the emailed code. Set only on that client's address (/social/<address>/), never on the rest of the site, and signed so it opens no other client's page",
+      "lasts": "90 days after their last visit, or until Scout signs them out or removes them"
     }
   ],
-  "notes": "Only the people Scout gives a private link to ever see the Social center. It loads no tracking, no analytics and no fonts from other sites, and Google is told not to list it. The page remembers which calendar view a reviewer picked (Week, Month or One by one) in their own browser; that choice is never sent to the site. Monthly reports hold the business's own totals from each network, nothing about any visitor."
+  "notes": "Only the people Scout adds to a client's list can sign in, and each signs in as themselves with a code sent to their own email, so every answer is logged under their name. The sign-in screen looks the same for every email and every address, so it never shows who is on a list. The page loads no tracking, no analytics and no fonts from other sites, and Google is told not to list it. It remembers which calendar view a person picked (Week, Month or One by one) in their own browser; that choice is never sent to the site. Monthly reports hold the business's own totals from each network, nothing about any visitor."
 }

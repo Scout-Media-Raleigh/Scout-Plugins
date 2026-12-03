@@ -10,10 +10,30 @@ it click through able, just make it clear what they need to do"), with a calenda
 report on it (Joy, 2026-12-03: "a calendar view... by week, by month or one by one", "and then
 the reports are on there too"), stacked on a phone and with a sidebar on a laptop (Joy,
 2026-12-03: "a mobile version since it stacks well... with a sidebar"), in Scout's own look
-(Joy, 2026-12-03: "can we mkae this look a bit prettier... more scout-y").
+(Joy, 2026-12-03: "can we mkae this look a bit prettier... more scout-y"), living on Scout's
+own site with one address per client and a sign-in that logs who did what (Joy, 2026-12-03: "so
+this will live on scout's site and each client will have a / client - name whatever slug.. and a
+password to get in....but it should be they have to write thier name on it with the password so
+we can log who requested or made the chagnes...." and "lets do the link plus emailed code...").
 
-- **Renamed to the Social center, at `/social-center/`.** The 0.1.0 page at `/social-review/` was
-  never released, so nothing redirects. The sign-in cookie is now `scout_social_center`.
+- **Renamed to the Social center, on Scout's site, one address per client: `/social/<address>/`.**
+  Scout adds each client (name, address, logo, campaign goals, a sign-in switch that starts off)
+  under Social center setup. Every post, plan, request and sent file carries its client
+  (`_ss_client`), every query on them is narrowed to the client whose page is open, and anything
+  read by its id is checked, so nothing crosses between clients. Reports are kept per client
+  (`scout_social_reports__<address>`). The 0.1.0 page at `/social-review/` was never released, so
+  nothing redirects. `SCOUT_SOCIAL_BASE` changes the `social` part.
+- **Sign in with the link plus an emailed code.** Each person is added by name and email. On the
+  link they type their email, get "123456 is your Social center code" by email, and type it in.
+  The code is 6 digits, works once, for 15 minutes, with 5 tries; one email can ask once a minute
+  and 5 times an hour, one network 30 times an hour. Only hashes are stored. The screen reads the
+  same for any email and any address, so it never shows who is on a list. A cookie on that
+  client's address only (`scout_social_center`, HttpOnly, SameSite Strict, signed for that
+  client) keeps them signed in for 90 days after their last visit. "Signed in as Name (email).
+  Sign out" on Home and in the sidebar. **Sign them out** and **Remove** on the setup screen. The
+  per-reviewer `?k=` links from 0.1.0 are gone.
+- **Every action is logged under the person's name and email:** answers, plan answers, photo
+  asks, requests, "how's it going" and sent files, on the item, in To do and in Scout's email.
 - **Home opens on what needs them.** "Hi Name." and "5 things need you. It takes about 3
   minutes.", then a Needs you card listing each post, plan and photo ask in date order with
   Start with the first one, then the calendar, the month's report and three tiles: Your plans,
@@ -57,17 +77,21 @@ the reports are on there too"), stacked on a phone and with a sidebar on a lapto
   photo and video when it arrives.** Files leave the site 90 days after they arrive.
 - **Ask us for a post:** a box, optional photos, and a list of what they asked for with where
   each one stands and Ask how it's going (once a day).
-- **Scout hears about it:** each answer, request and upload is a To do row for operators and goes
-  out in one email per batch (10 minutes after the last answer), naming the site, to
+- **Scout hears about it:** each answer, request and upload is a To do row for operators
+  ("Social center: {client}") and goes out in one email per client per batch (10 minutes after
+  the last answer), naming the client and the person with their email, to
   team@scoutraleigh.com on Scout sites or the admin email on white-label sites
   (`SCOUT_SOCIAL_NOTIFY` to change it). Preview answers send no email.
-- **Social center setup** opens on New from the client (Done, Mark all done), then their
-  requests (status and a word back), photos and videos they sent (view, download, remove), Copy
-  notes for the client repo, month plans, monthly reports, reviewers, campaign goals, import
-  posts, plans and reports, the help number and Remove every post and plan.
+- **Social center setup** opens on the Clients list (name, address, people, sign-in, new) with
+  Add a client and the Help number. Each client's screen opens on New from the client (Done,
+  Mark all done), then their requests (status and a word back), photos and videos they sent
+  (view, download, remove), Copy notes for the client repo, month plans, monthly reports, People
+  and sign-in, campaign goals, import posts, plans and reports, client name and logo, Remove
+  every post and plan and Remove this client.
 - **Help on every screen:** "Stuck? Call or text us at" the help number (Scout's number on Scout
   sites; set per site under Help number).
-- Deleting the plugin now also removes plans, reports, requests, sent files and the activity list.
+- Deleting the plugin now also removes clients, people, plans, every client's reports, requests,
+  sent files and the activity list.
 
 ## 0.1.0 (2026-12-03)
 

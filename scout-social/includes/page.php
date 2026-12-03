@@ -1,13 +1,14 @@
 <?php
 /**
- * The client's page at /social-center/.
+ * Each client's page at /social/<address>/ on the site that runs the plugin (Scout's own).
  *
- * GET returns the same small shell to everyone (no posts, no names), so a host's page cache
- * can never hand one person's page to another. The shell's script POSTs to the same address
- * with the X-Scout-Social header; the reply carries their posts, plans and requests only after
- * the link or cookie checks out. Answers, requests and photos are POSTs too. The page loads no
- * theme and no tracking, and asks no other site for anything: its two brand fonts come from the
- * plugin (assets/fonts).
+ * GET returns the same small shell to everyone (no posts, no names), for every address, known
+ * or not, so a host's page cache can never hand one person's page to another and nobody can
+ * tell from the page which addresses are clients. The shell's script POSTs to the same address
+ * with the X-Scout-Social header; the reply carries the client's posts, plans and requests only
+ * after the cookie checks out, and otherwise asks them to sign in with an emailed code. The page
+ * loads no theme and no tracking, and asks no other site for anything: its two brand fonts come
+ * from the plugin (assets/fonts).
  *
  * The client sees a small dashboard (spec, "Client view"): what needs them first, as a list of
  * posts, month plans and photo asks, soonest first, then their posts, plans, requests and photos.
@@ -19,29 +20,30 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-const SCOUT_SOCIAL_SLUG   = 'social-center';
 const SCOUT_SOCIAL_VAR    = 'scout_social';
 const SCOUT_SOCIAL_ROUTES = 'scout_social_routes';
 
-function scout_social_page_url(): string {
-	return home_url( '/' . SCOUT_SOCIAL_SLUG . '/' );
+/** A client's page: /social/<address>/ (the current client's when no address is given). */
+function scout_social_page_url( string $slug = '' ): string {
+	$slug = '' !== $slug ? $slug : scout_social_client();
+	return home_url( '/' . scout_social_base() . '/' . $slug . '/' );
 }
 
-function scout_social_page_path(): string {
-	return (string) wp_parse_url( scout_social_page_url(), PHP_URL_PATH );
+function scout_social_page_path( string $slug = '' ): string {
+	return (string) wp_parse_url( scout_social_page_url( $slug ), PHP_URL_PATH );
 }
 
 function scout_social_rules(): void {
-	add_rewrite_rule( '^' . SCOUT_SOCIAL_SLUG . '/?$', 'index.php?' . SCOUT_SOCIAL_VAR . '=page', 'top' );
+	add_rewrite_rule( '^' . scout_social_base() . '/([a-z0-9][a-z0-9-]{0,39})/?$', 'index.php?' . SCOUT_SOCIAL_VAR . '=$matches[1]', 'top' );
 }
 
 add_action(
 	'init',
 	static function () {
 		scout_social_rules();
-		if ( get_option( SCOUT_SOCIAL_ROUTES ) !== SCOUT_SOCIAL_VERSION ) {
+		if ( get_option( SCOUT_SOCIAL_ROUTES ) !== SCOUT_SOCIAL_VERSION . '|' . scout_social_base() ) {
 			flush_rewrite_rules( false );
-			update_option( SCOUT_SOCIAL_ROUTES, SCOUT_SOCIAL_VERSION, false );
+			update_option( SCOUT_SOCIAL_ROUTES, SCOUT_SOCIAL_VERSION . '|' . scout_social_base(), false );
 		}
 	}
 );
@@ -57,9 +59,12 @@ add_filter(
 add_action(
 	'template_redirect',
 	static function () {
-		if ( 'page' !== get_query_var( SCOUT_SOCIAL_VAR ) ) {
+		$slug = (string) get_query_var( SCOUT_SOCIAL_VAR );
+		if ( ! preg_match( '/^[a-z0-9][a-z0-9-]{0,39}$/', $slug ) ) {
 			return;
 		}
+		// An address that is not a client gets the same page and the same answers, with nothing to sign in to.
+		scout_social_client( $slug );
 		nocache_headers();
 		header( 'X-Robots-Tag: noindex, nofollow' );
 		header( 'Referrer-Policy: no-referrer' );
@@ -77,25 +82,13 @@ add_action(
 /* The data the page draws                                             */
 /* ------------------------------------------------------------------ */
 
-/** The business name and logo for the top of the page. */
+/** The client's name and logo for the top of the page. */
 function scout_social_brand(): array {
-	$name = '';
-	if ( function_exists( 'scout_core_business' ) ) {
-		$biz  = (array) scout_core_business();
-		$name = (string) ( $biz['name'] ?? '' );
-	}
-	$name = '' !== $name ? $name : (string) get_bloginfo( 'name' );
-	$logo = '';
-	if ( function_exists( 'scout_design' ) ) {
-		$logo = (string) ( scout_design()['logo_url'] ?? '' );
-	}
-	if ( '' === $logo && get_theme_mod( 'custom_logo' ) ) {
-		$logo = (string) wp_get_attachment_image_url( (int) get_theme_mod( 'custom_logo' ), 'medium' );
-	}
-	if ( '' === $logo ) {
-		$logo = (string) get_site_icon_url( 96 );
-	}
-	return array( 'name' => html_entity_decode( $name, ENT_QUOTES, 'UTF-8' ), 'logo' => $logo );
+	$row = scout_social_client_row();
+	return array(
+		'name' => $row ? html_entity_decode( $row['name'], ENT_QUOTES, 'UTF-8' ) : '',
+		'logo' => $row ? scout_social_client_logo( $row ) : '',
+	);
 }
 
 /** "today at 2:00 pm" or "on Dec 2 at 2:00 pm". */
@@ -326,6 +319,8 @@ function scout_social_payload( array $viewer ): array {
 		// Scout's bolt and name show unless the site is white-label (SCOUT_HUB_BRAND false), as in the Scout menu.
 		'scout'     => ! defined( 'SCOUT_HUB_BRAND' ) || (bool) SCOUT_HUB_BRAND,
 		'me'        => scout_social_first_name( $viewer['name'] ),
+		'meFull'    => $viewer['name'],
+		'meEmail'   => 'preview' === $viewer['via'] ? '' : $viewer['email'],
 		'preview'   => 'preview' === $viewer['via'],
 		'linksOn'   => scout_social_settings()['links_on'],
 		'help'      => scout_social_help(),
@@ -353,6 +348,9 @@ function scout_social_parse_key( string $key ): array {
 /** What the page names a queue item by, read fresh from the store. */
 function scout_social_key_label( string $key ): string {
 	list( $kind, $id, $item ) = scout_social_parse_key( $key );
+	if ( ! scout_social_mine( $id ) ) {
+		return '';
+	}
 	if ( 'post' === $kind && SCOUT_SOCIAL_TYPE === get_post_type( $id ) ) {
 		$c = scout_social_card_data( get_post( $id ), wp_date( 'Y-m-d' ) );
 		return scout_social_post_words( $c, (string) get_post_meta( $id, '_ss_kind', true ) )['label'];
@@ -433,11 +431,30 @@ function scout_social_api(): void {
 		$in = is_array( $in ) ? $in : array();
 	}
 	$do = sanitize_key( (string) ( $in['do'] ?? 'load' ) );
-	$k  = 'load' === $do ? strtolower( (string) ( $in['k'] ?? '' ) ) : '';
 
-	$viewer = scout_social_viewer( $k );
+	// Signing in: the same answers for every email and every address, so nobody learns who is on a list.
+	$signin = array( 'ok' => false, 'signin' => true, 'help' => scout_social_help(), 'scout' => Scout_Admin_UI::branded() );
+	if ( 'code' === $do ) {
+		scout_social_send_code( (string) ( $in['email'] ?? '' ) );
+		wp_send_json( $signin + array( 'sent' => true ) );
+	}
+	if ( 'verify' === $do ) {
+		$pid = scout_social_client_row() && scout_social_client_row()['on'] ? scout_social_check_code( (string) ( $in['email'] ?? '' ), (string) ( $in['code'] ?? '' ) ) : '';
+		if ( '' === $pid ) {
+			wp_send_json( $signin + array( 'error' => 'code' ) );
+		}
+		scout_social_set_cookie( $pid );
+		$_COOKIE[ SCOUT_SOCIAL_COOKIE ] = $pid . '.' . scout_social_people()[ $pid ]['ver'] . '.' . scout_social_cookie_sig( $pid, (string) scout_social_people()[ $pid ]['ver'] );
+		$do = 'load';
+	}
+	if ( 'signout' === $do ) {
+		scout_social_clear_cookie();
+		wp_send_json( $signin + array( 'out' => true ) );
+	}
+
+	$viewer = scout_social_viewer();
 	if ( ! $viewer ) {
-		wp_send_json( array( 'ok' => false, 'expired' => true, 'help' => scout_social_help() ) );
+		wp_send_json( $signin );
 	}
 
 	$said = '';
@@ -476,7 +493,7 @@ function scout_social_api(): void {
 		case 'undo':
 			list( $kind, $id, $item ) = scout_social_parse_key( $key );
 			$label                    = scout_social_key_label( $key );
-			$done                     = 'post' === $kind ? scout_social_post_undo( $id, $viewer ) : ( '' !== $kind && scout_social_plan_undo( $id, 'need' === $kind ? $item : '', $viewer ) );
+			$done                     = '' === $label ? false : ( 'post' === $kind ? scout_social_post_undo( $id, $viewer ) : ( '' !== $kind && scout_social_plan_undo( $id, 'need' === $kind ? $item : '', $viewer ) ) );
 			if ( $done ) {
 				scout_social_event_undo( $key, $label, $viewer );
 			}
@@ -508,7 +525,7 @@ function scout_social_api(): void {
 			break;
 		case 'nudge':
 			$id = (int) ( $in['id'] ?? 0 );
-			if ( SCOUT_SOCIAL_ASK === get_post_type( $id ) && 'posted' !== get_post_meta( $id, '_ssa_status', true ) && time() - (int) get_post_meta( $id, '_ssa_nudged', true ) >= DAY_IN_SECONDS ) {
+			if ( scout_social_mine( $id ) && SCOUT_SOCIAL_ASK === get_post_type( $id ) && 'posted' !== get_post_meta( $id, '_ssa_status', true ) && time() - (int) get_post_meta( $id, '_ssa_nudged', true ) >= DAY_IN_SECONDS ) {
 				update_post_meta( $id, '_ssa_nudged', time() );
 				scout_social_event( 'nudge', 'asked how their request is going', (string) get_post_field( 'post_content', $id ), $viewer, 'ask-' . $id );
 			}
@@ -548,7 +565,7 @@ function scout_social_shell(): void {
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
 <meta name="format-detection" content="telephone=no">
-<title>Your social posts</title>
+<title>Social center</title>
 <style><?php echo scout_social_tokens_css(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- custom properties from the plugin's own kit file. ?></style>
 <link rel="preload" href="<?php echo esc_url( SCOUT_SOCIAL_URL . 'assets/fonts/hanken-grotesk-latin.woff2' ); ?>" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="<?php echo esc_url( SCOUT_SOCIAL_URL . 'assets/center.css?ver=' . $ver ); ?>">

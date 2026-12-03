@@ -31,7 +31,7 @@ function scout_social_report_numbers(): array {
 
 /** Every stored report, newest month first: ym => report. */
 function scout_social_reports(): array {
-	$all = get_option( SCOUT_SOCIAL_REPORTS, array() );
+	$all = get_option( scout_social_opt( SCOUT_SOCIAL_REPORTS ), array() );
 	$all = is_array( $all ) ? $all : array();
 	krsort( $all );
 	return $all;
@@ -158,7 +158,7 @@ function scout_social_report_upsert( array $row, string $files = '' ): array {
 		scout_social_report_drop_pictures( $r );
 		unset( $all[ $gone ] );
 	}
-	update_option( SCOUT_SOCIAL_REPORTS, $all, false );
+	update_option( scout_social_opt( SCOUT_SOCIAL_REPORTS ), $all, false );
 	return array( 'result' => $old ? 'updated' : 'added', 'error' => '' );
 }
 
@@ -173,7 +173,7 @@ function scout_social_report_delete( string $month ): bool {
 	}
 	scout_social_report_drop_pictures( $all[ $month ] );
 	unset( $all[ $month ] );
-	update_option( SCOUT_SOCIAL_REPORTS, $all, false );
+	update_option( scout_social_opt( SCOUT_SOCIAL_REPORTS ), $all, false );
 	return true;
 }
 

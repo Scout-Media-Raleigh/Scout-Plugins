@@ -200,6 +200,32 @@ Joy, after approving the sidebar: "can we mkae this look a bit prettier... more 
 - **White-label sites** (`SCOUT_HUB_BRAND` false): no bolt and no Scout name anywhere on the page;
   the note reads **Our note**. Everything else is the same.
 
+## Lives on Scout's site; sign in with the link plus an emailed code (Joy, 2026-12-03, built in 0.2.0)
+
+Joy's direction, verbatim: "so this will live on scout's site and each client will have a /
+client - name whatever slug.. and a password to get in....but it should be they have to write
+thier name on it with the password so we can log who requested or made the chagnes...." Offered
+a shared password with a name box, or the link plus an emailed code, Joy picked the code: "lets
+do the link plus emailed code... it's perfeft".
+
+- **One site, one address per client.** The plugin runs on Scout's site. Each client is added on
+  Social center setup with a name, an address (`/social/<address>/`), a logo and campaign goals.
+  Everything they see or send carries their client, and their page only ever reads their own.
+- **People, not passwords.** Scout adds each person at the client by name and email. They open
+  the client's link, type their email, and type the 6-digit code we email them. Nobody has a
+  password to forget or share, and a shared link alone opens nothing.
+- **Logged under their name.** Every answer, request, photo and "how's it going" carries the
+  person's name and email, on the item, in To do and in Scout's email.
+- **Safe by default.** The code works once, for 15 minutes, with 5 tries, and new codes are
+  limited per email and per network. The sign-in screen reads the same for any email and any
+  address. The phone stays signed in for 90 days after the last visit, on that client's address
+  only. Scout can sign a person out or remove them. Sign-in starts off for every new client and
+  goes on when the work is ready to show.
+- **Needs before launch:** the site has to send email reliably, or codes land in spam (a question
+  for Sean in Scout's private records). Photos and videos land on Scout's site, so its storage
+  limit matters.
+- **Supersedes** the per-reviewer `?k=` links under Access below.
+
 ## What the client sees
 
 (Step 1 as first built. The client-facing parts are replaced by "Client view" above.)
@@ -241,6 +267,8 @@ phone. Follows the Dashboard design branch (`tools/admin-kit/DESIGN.md`) for spa
 with the client's own logo at the top.
 
 ## Access
+
+(0.1.0. Replaced in 0.2.0 by the link plus an emailed code, above.)
 
 - **Private link per reviewer:** `/social-review/?k=<token>`. The first visit swaps the token for
   a cookie, so the address bar stops showing it. No password, no WordPress login.

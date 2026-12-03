@@ -2,9 +2,10 @@
 /**
  * Social center setup: the operator screen under Scout → Scout tools.
  *
- * Opens on what needs doing (Site Standard rule 39): what the client sent us first (answers,
- * requests, photos), then their requests to update, the photos they sent, reviewers and their
- * private links, and the import that loads posts and month plans by hand until the sync
+ * The first screen lists the clients, with what each sent us, and adds new ones. Each client's
+ * screen opens on what needs doing (Site Standard rule 39): what they sent us first (answers,
+ * requests, photos), then their requests to update, the photos they sent, their people and
+ * sign-in, and the import that loads posts, month plans and reports by hand until the sync
  * arrives. The word "setup" in the label files it under Scout tools on every site (rule 40),
  * for Sean and Joy only.
  *
@@ -87,23 +88,63 @@ add_action(
 		check_admin_referer( 'scout_social_setup' );
 		$do    = isset( $_POST['do'] ) ? sanitize_key( wp_unslash( $_POST['do'] ) ) : '';
 		$rid   = isset( $_POST['rid'] ) ? sanitize_key( wp_unslash( $_POST['rid'] ) ) : '';
+		$slug  = scout_social_client( isset( $_POST['client'] ) ? sanitize_key( wp_unslash( $_POST['client'] ) ) : '' );
 		$flash = array();
+		$back  = $slug;
 
-		if ( 'links_on' === $do || 'links_off' === $do ) {
+		if ( 'client_add' === $do ) {
+			$name  = isset( $_POST['name'] ) ? sanitize_text_field( wp_unslash( $_POST['name'] ) ) : '';
+			$want  = isset( $_POST['slug'] ) ? sanitize_text_field( wp_unslash( $_POST['slug'] ) ) : '';
+			$made  = scout_social_client_add( $name, $want );
+			$back  = $made['slug'];
+			$flash = '' !== $made['err'] ? array( 'err' => $made['err'] ) : array( 'ok' => sprintf( '%1$s is added, at %2$s. Sign-in is off until you turn it on.', $name, scout_social_page_url( $made['slug'] ) ) );
+		} elseif ( 'help_phone' === $do ) {
+			$phone = isset( $_POST['phone'] ) ? trim( substr( sanitize_text_field( wp_unslash( $_POST['phone'] ) ), 0, 40 ) ) : '';
+			scout_social_save_settings( array( 'help_phone' => $phone ) );
+			$flash = array( 'ok' => '' !== $phone ? 'Help number saved.' : 'Help number cleared. The page now says to call whoever sent the link.' );
+		} elseif ( '' === $slug ) {
+			$flash = array( 'err' => 'That client is gone.' );
+		} elseif ( 'links_on' === $do || 'links_off' === $do ) {
 			scout_social_save_settings( array( 'links_on' => 'links_on' === $do ) );
-			$flash = array( 'ok' => 'links_on' === $do ? 'Reviewer links are on. Each reviewer can open the page from their own link.' : 'Reviewer links are off. Only Scout can open the page.' );
+			$flash = array( 'ok' => 'links_on' === $do ? 'Sign-in is on. Each person on the list can sign in with the link and a code we email them.' : 'Sign-in is off. Only Scout can open the page.' );
 		} elseif ( 'add' === $do ) {
 			$name  = isset( $_POST['name'] ) ? sanitize_text_field( wp_unslash( $_POST['name'] ) ) : '';
-			$email = isset( $_POST['email'] ) ? sanitize_email( wp_unslash( $_POST['email'] ) ) : '';
-			$made  = scout_social_add_reviewer( $name, $email );
-			$flash = $made ? array( 'link' => $made['link'], 'for' => $name ) : array( 'err' => 'Add a name and a real email address.' );
-		} elseif ( 'new_link' === $do ) {
-			$link  = scout_social_new_link( $rid );
-			$all   = scout_social_reviewers();
-			$flash = $link ? array( 'link' => $link, 'for' => (string) ( $all[ $rid ]['name'] ?? '' ), 'replaced' => true ) : array( 'err' => 'That reviewer is gone.' );
+			$email = isset( $_POST['email'] ) ? strtolower( sanitize_email( wp_unslash( $_POST['email'] ) ) ) : '';
+			$err   = scout_social_add_person( $name, $email );
+			$flash = '' !== $err ? array( 'err' => $err ) : array( 'ok' => sprintf( '%s is on the list. They sign in with the link and a code sent to %s.', $name, $email ) );
+		} elseif ( 'signout' === $do ) {
+			scout_social_sign_out_person( $rid );
+			$flash = array( 'ok' => 'Signed out on every phone and computer. Their next visit asks for a new code.' );
 		} elseif ( 'remove' === $do ) {
-			scout_social_remove_reviewer( $rid );
-			$flash = array( 'ok' => 'Reviewer removed. Their link stopped working.' );
+			scout_social_remove_person( $rid );
+			$flash = array( 'ok' => 'Removed. They can no longer sign in, and their answers stay in the log.' );
+		} elseif ( 'details' === $do ) {
+			$name = isset( $_POST['name'] ) ? trim( substr( sanitize_text_field( wp_unslash( $_POST['name'] ) ), 0, 80 ) ) : '';
+			$set  = '' !== $name ? array( 'name' => $name ) : array();
+			if ( ! empty( $_POST['logo_off'] ) ) {
+				$set['logo'] = 0;
+			} elseif ( ! empty( $_FILES['logo']['tmp_name'] ) ) {
+				require_once ABSPATH . 'wp-admin/includes/file.php';
+				require_once ABSPATH . 'wp-admin/includes/media.php';
+				require_once ABSPATH . 'wp-admin/includes/image.php';
+				$logo = media_handle_upload( 'logo', 0, array(), array( 'test_form' => false, 'mimes' => array( 'jpg|jpeg' => 'image/jpeg', 'png' => 'image/png', 'webp' => 'image/webp', 'svg' => 'image/svg+xml' ) ) );
+				if ( is_wp_error( $logo ) ) {
+					$flash = array( 'err' => 'That logo did not upload: ' . $logo->get_error_message() );
+				} else {
+					$set['logo'] = (int) $logo;
+				}
+			}
+			scout_social_client_save( $slug, $set );
+			$flash = $flash ? $flash : array( 'ok' => 'Saved.' );
+		} elseif ( 'client_remove' === $do ) {
+			if ( empty( $_POST['sure'] ) ) {
+				$flash = array( 'err' => 'Tick the box to confirm, then try again. Nothing was removed.' );
+			} else {
+				$name = (string) ( scout_social_client_row()['name'] ?? $slug );
+				scout_social_client_remove( $slug );
+				$back  = '';
+				$flash = array( 'ok' => sprintf( '%s and everything on their page are removed.', $name ) );
+			}
 		} elseif ( 'goals' === $do ) {
 			$goals = isset( $_POST['goal'] ) && is_array( $_POST['goal'] ) ? wp_unslash( $_POST['goal'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- each value is cleaned below.
 			$clean = array();
@@ -128,24 +169,20 @@ add_action(
 			$aid    = isset( $_POST['aid'] ) ? (int) $_POST['aid'] : 0;
 			$status = isset( $_POST['status'] ) ? sanitize_key( wp_unslash( $_POST['status'] ) ) : '';
 			$word   = isset( $_POST['word'] ) ? trim( substr( sanitize_text_field( wp_unslash( $_POST['word'] ) ), 0, 200 ) ) : '';
-			if ( SCOUT_SOCIAL_ASK === get_post_type( $aid ) && isset( scout_social_ask_states()[ $status ] ) ) {
+			if ( scout_social_mine( $aid ) && SCOUT_SOCIAL_ASK === get_post_type( $aid ) && isset( scout_social_ask_states()[ $status ] ) ) {
 				update_post_meta( $aid, '_ssa_status', $status );
 				update_post_meta( $aid, '_ssa_word', $word );
 				$flash = array( 'ok' => 'Request updated. The client sees: ' . scout_social_ask_states()[ $status ][1] . ( '' !== $word ? ' ' . $word : '' ) );
 			}
 		} elseif ( 'file_remove' === $do ) {
 			$fid = isset( $_POST['fid'] ) ? (int) $_POST['fid'] : 0;
-			if ( SCOUT_SOCIAL_UPLOAD === get_post_type( $fid ) ) {
+			if ( scout_social_mine( $fid ) && SCOUT_SOCIAL_UPLOAD === get_post_type( $fid ) ) {
 				scout_social_file_delete( $fid );
 				$flash = array( 'ok' => 'File removed from the site.' );
 			}
 		} elseif ( 'report_remove' === $do ) {
 			$ym    = isset( $_POST['ym'] ) ? sanitize_text_field( wp_unslash( $_POST['ym'] ) ) : '';
 			$flash = scout_social_report_delete( $ym ) ? array( 'ok' => sprintf( 'The %s report is off the page.', scout_social_report_month( $ym ) ) ) : array( 'err' => 'That report is already gone.' );
-		} elseif ( 'help_phone' === $do ) {
-			$phone = isset( $_POST['phone'] ) ? trim( substr( sanitize_text_field( wp_unslash( $_POST['phone'] ) ), 0, 40 ) ) : '';
-			scout_social_save_settings( array( 'help_phone' => $phone ) );
-			$flash = array( 'ok' => '' !== $phone ? 'Help number saved.' : 'Help number cleared. The page now says to call whoever sent the link.' );
 		} elseif ( 'clear' === $do ) {
 			if ( empty( $_POST['sure'] ) ) {
 				$flash = array( 'err' => 'Tick the box to confirm, then try again. Nothing was removed.' );
@@ -162,7 +199,7 @@ add_action(
 			}
 		}
 		scout_social_flash( $flash );
-		wp_safe_redirect( scout_social_admin_url() );
+		wp_safe_redirect( scout_social_admin_url( '' !== $back ? array( 'client' => $back ) : array() ) );
 		exit;
 	}
 );
@@ -321,26 +358,17 @@ function scout_social_form_open( string $do, bool $upload = false ): void {
 	echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"' . ( $upload ? ' enctype="multipart/form-data"' : '' ) . '>';
 	wp_nonce_field( 'scout_social_setup' );
 	echo '<input type="hidden" name="action" value="scout_social_setup"><input type="hidden" name="do" value="' . esc_attr( $do ) . '">';
+	echo '<input type="hidden" name="client" value="' . esc_attr( scout_social_client() ) . '">';
 }
 
-function scout_social_admin_render(): void {
-	if ( ! current_user_can( 'manage_options' ) || ! Scout_Admin_UI::is_operator() ) {
-		return;
-	}
-	$flash     = scout_social_flash();
-	$settings  = scout_social_settings();
-	$reviewers = scout_social_reviewers();
-	$posts     = scout_social_window();
-	$plans     = scout_social_plans();
-	$count     = scout_social_counts();
-	$events    = scout_social_open_events();
-	$asks      = scout_social_asks();
-	$files     = scout_social_files();
-	$states    = scout_social_ask_states();
-	$open_asks = array_filter( $asks, static fn( $a ) => ! in_array( get_post_meta( $a->ID, '_ssa_status', true ), array( 'posted' ), true ) );
+/** A read-only box with a Copy button. */
+function scout_social_copy_box( string $id, string $value, string $button ): void {
+	echo '<p><input type="text" class="large-text code" id="' . esc_attr( $id ) . '" readonly value="' . esc_attr( $value ) . '" onfocus="this.select()"></p>';
+	echo '<p><button type="button" class="button" onclick="navigator.clipboard&&navigator.clipboard.writeText(document.getElementById(\'' . esc_attr( $id ) . '\').value).then(function(){this.textContent=\'Copied\'}.bind(this))">' . esc_html( $button ) . '</button></p>';
+}
 
-	Scout_Admin_UI::open( 'Social center setup', 'The private page where a client says yes to the social posts and plans we made for them, sends photos and asks for posts.' );
-
+/** The flash message from the last action. */
+function scout_social_flash_render( array $flash ): void {
 	if ( ! empty( $flash['ok'] ) ) {
 		echo '<div class="notice notice-success is-dismissible"><p>' . esc_html( $flash['ok'] ) . '</p></div>';
 	}
@@ -355,6 +383,72 @@ function scout_social_admin_render(): void {
 		}
 		echo '</div>';
 	}
+}
+
+/** The first screen: every client, what each sent us, and Add a client. */
+function scout_social_admin_clients( array $flash ): void {
+	$clients = scout_social_clients();
+	$events  = scout_social_open_events();
+	$people  = scout_social_all_people();
+	Scout_Admin_UI::open( 'Social center setup', 'A private page for each client on this site, where they say yes to the posts and plans we made for them, send photos and ask for posts.' );
+	scout_social_flash_render( $flash );
+	if ( $events ) {
+		Scout_Admin_UI::status( 'warn', sprintf( '%d new from clients.', count( $events ) ), 'Open the client to read each one and mark it done.' );
+	} elseif ( ! $clients ) {
+		Scout_Admin_UI::status( 'warn', 'No clients yet.', 'Add the first one below.' );
+	} else {
+		Scout_Admin_UI::status( 'good', 'Nothing new from clients.' );
+	}
+	if ( $clients ) {
+		echo '<section class="sh-box"><h2 class="sh-title">Clients</h2><div style="overflow-x:auto"><table class="widefat striped"><thead><tr><th scope="col">Client</th><th scope="col">Their link</th><th scope="col">People</th><th scope="col">Sign-in</th><th scope="col">New</th></tr></thead><tbody>';
+		foreach ( array_keys( $clients ) as $slug ) {
+			$row = scout_social_client_row( (string) $slug );
+			$new = count( array_filter( $events, static fn( $e ) => ( $e['client'] ?? '' ) === $slug ) );
+			$ppl = count( array_filter( $people, static fn( $p ) => ( $p['client'] ?? '' ) === $slug ) );
+			echo '<tr><td><a href="' . esc_url( scout_social_admin_url( array( 'client' => $slug ) ) ) . '"><strong>' . esc_html( $row['name'] ) . '</strong></a></td><td><code>' . esc_html( scout_social_page_path( (string) $slug ) ) . '</code></td><td>' . (int) $ppl . '</td><td>' . ( $row['on'] ? 'On' : 'Off' ) . '</td><td>' . ( $new ? '<strong>' . (int) $new . ' new</strong>' : 'None' ) . '</td></tr>';
+		}
+		echo '</tbody></table></div></section>';
+	}
+	echo '<section class="sh-box"><h2 class="sh-title">Add a client</h2>';
+	scout_social_form_open( 'client_add' );
+	echo '<p><label for="ss-cname">Client name, as they say it</label><br><input type="text" id="ss-cname" name="name" class="regular-text" autocomplete="off"></p>';
+	echo '<p><label for="ss-cslug">Their address (optional)</label><br><code>' . esc_html( home_url( '/' . scout_social_base() . '/' ) ) . '</code><input type="text" id="ss-cslug" name="slug" class="regular-text" autocomplete="off" placeholder="made from the name"></p>';
+	echo '<p><button type="submit" class="button' . ( $clients ? '' : ' button-primary' ) . '">Add client</button></p></form></section>';
+	$settings = scout_social_settings();
+	Scout_Admin_UI::fold_open( 'Help number' );
+	echo '<p>Every client’s page ends every screen with “Stuck? Call or text us at” this number, and the sign-in email ends with it. Leave it empty and the page says to call whoever sent the link.</p>';
+	scout_social_form_open( 'help_phone' );
+	echo '<p><label for="ss-phone">Phone</label><br><input type="text" id="ss-phone" name="phone" class="regular-text" value="' . esc_attr( $settings['help_phone'] ) . '"></p><p><button type="submit" class="button">Save</button></p></form>';
+	Scout_Admin_UI::fold_close();
+	echo '<section class="sh-box"><h2 class="sh-title">Where this shows</h2><p>Each client’s page is at <code>' . esc_html( home_url( '/' . scout_social_base() . '/' ) ) . '</code> plus their address. Their people sign in with their email and a 6-digit code we send them, so every answer, request and photo is logged under the person who sent it. Signed in as Scout, you see any client’s page as a preview. The pages are hidden from Google, have no site menu, and load no tracking.</p></section>';
+	Scout_Admin_UI::close();
+}
+
+function scout_social_admin_render(): void {
+	if ( ! current_user_can( 'manage_options' ) || ! Scout_Admin_UI::is_operator() ) {
+		return;
+	}
+	$flash = scout_social_flash();
+	$slug  = scout_social_client( isset( $_GET['client'] ) ? sanitize_key( wp_unslash( $_GET['client'] ) ) : '' ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- choosing which client to show.
+	if ( '' === $slug ) {
+		scout_social_admin_clients( $flash );
+		return;
+	}
+	$row       = scout_social_client_row();
+	$settings  = scout_social_settings();
+	$reviewers = scout_social_people();
+	$posts     = scout_social_window();
+	$plans     = scout_social_plans();
+	$count     = scout_social_counts();
+	$events    = scout_social_open_events();
+	$asks      = scout_social_asks();
+	$files     = scout_social_files();
+	$states    = scout_social_ask_states();
+	$open_asks = array_filter( $asks, static fn( $a ) => ! in_array( get_post_meta( $a->ID, '_ssa_status', true ), array( 'posted' ), true ) );
+
+	Scout_Admin_UI::open( 'Social center: ' . $row['name'], 'Their private page, where they say yes to the social posts and plans we made for them, send photos and ask for posts.' );
+	echo '<p><a href="' . esc_url( scout_social_admin_url() ) . '">All clients</a></p>';
+	scout_social_flash_render( $flash );
 
 	// What needs doing, in words and a shape.
 	if ( $events ) {
@@ -367,18 +461,11 @@ function scout_social_admin_render(): void {
 		Scout_Admin_UI::status( 'good', 'Nothing waits on us. Every post on the page is answered.' );
 	}
 
-	if ( ! empty( $flash['link'] ) ) {
-		echo '<section class="sh-box"><h2 class="sh-title">' . esc_html( sprintf( 'Private link for %s', (string) $flash['for'] ) ) . '</h2>';
-		echo '<p><input type="text" class="large-text code" id="ss-link" readonly value="' . esc_attr( (string) $flash['link'] ) . '" onfocus="this.select()"></p>';
-		echo '<p><button type="button" class="button button-primary" onclick="navigator.clipboard&&navigator.clipboard.writeText(document.getElementById(\'ss-link\').value).then(function(){this.textContent=\'Copied\'}.bind(this))">Copy the link</button></p>';
-		echo '<p class="description">Copy it now: it is shown this once. Lost it? Make a new one below.' . ( ! empty( $flash['replaced'] ) ? ' The old link stopped working.' : '' ) . ' Nothing is sent to anyone from here. Text it from your own phone the first time: people open a text from a number they know.</p></section>';
-	}
-
 	// New from the client: every answer, request and photo, until we mark it done.
 	if ( $events ) {
 		echo '<section class="sh-box" id="ss-new"><h2 class="sh-title">New from the client</h2><ul class="ss-events">';
 		foreach ( $events as $e ) {
-			echo '<li><strong>' . esc_html( wp_date( 'M j, g:i a', (int) $e['at'] ) ) . '.</strong> ' . esc_html( scout_social_event_text( $e ) ) . ' ';
+			echo '<li><strong>' . esc_html( wp_date( 'M j, g:i a', (int) $e['at'] ) ) . '.</strong> ' . esc_html( scout_social_event_text( $e, true, true ) ) . ' ';
 			scout_social_form_open( 'done' );
 			echo '<input type="hidden" name="eid" value="' . esc_attr( (string) $e['id'] ) . '"><button type="submit" class="button-link">Done</button></form></li>';
 		}
@@ -393,7 +480,8 @@ function scout_social_admin_render(): void {
 		echo '<section class="sh-box"><h2 class="sh-title">Their requests</h2><p class="description">Check each one against the client’s plan. Anything the plan doesn’t cover goes to Joy before anyone builds it; set it to “We’ll call them about it.”</p>';
 		foreach ( $open_asks as $a ) {
 			$st = (string) get_post_meta( $a->ID, '_ssa_status', true );
-			echo '<div class="ss-ask"><p><strong>' . esc_html( (string) get_post_meta( $a->ID, '_ssa_who', true ) ) . ', ' . esc_html( wp_date( 'M j', (int) get_post_meta( $a->ID, '_ssa_at', true ) ) ) . ':</strong> “' . esc_html( (string) $a->post_content ) . '”</p>';
+			$email = (string) get_post_meta( $a->ID, '_ssa_email', true );
+			echo '<div class="ss-ask"><p><strong>' . esc_html( (string) get_post_meta( $a->ID, '_ssa_who', true ) . ( '' !== $email ? ' (' . $email . ')' : '' ) ) . ', ' . esc_html( wp_date( 'M j', (int) get_post_meta( $a->ID, '_ssa_at', true ) ) ) . ':</strong> “' . esc_html( (string) $a->post_content ) . '”</p>';
 			scout_social_form_open( 'ask_status' );
 			echo '<input type="hidden" name="aid" value="' . (int) $a->ID . '"><p><label for="ss-st-' . (int) $a->ID . '">Where it stands</label><br><select id="ss-st-' . (int) $a->ID . '" name="status">';
 			foreach ( $states as $k => $v ) {
@@ -412,7 +500,7 @@ function scout_social_admin_render(): void {
 			$for  = (string) get_post_meta( $f->ID, '_ssf_for', true );
 			$from = (string) get_post_meta( $f->ID, '_ssf_from', true );
 			echo '<li><a href="' . esc_url( scout_social_file_url( $f->ID, true ) ) . '" target="_blank" rel="noopener">' . esc_html( (string) get_post_meta( $f->ID, '_ssf_name', true ) ?: 'File' ) . '</a> · ' .
-				esc_html( (string) get_post_meta( $f->ID, '_ssf_who', true ) . ', ' . wp_date( 'M j', (int) get_post_meta( $f->ID, '_ssf_at', true ) ) ) . ' · <strong>' . esc_html( scout_social_people_text( $f->ID ) ) . '</strong>' .
+				esc_html( (string) get_post_meta( $f->ID, '_ssf_who', true ) . ( '' !== (string) get_post_meta( $f->ID, '_ssf_email', true ) ? ' (' . get_post_meta( $f->ID, '_ssf_email', true ) . ')' : '' ) . ', ' . wp_date( 'M j', (int) get_post_meta( $f->ID, '_ssf_at', true ) ) ) . ' · <strong>' . esc_html( scout_social_people_text( $f->ID ) ) . '</strong>' .
 				( '' !== $for ? ' · ' . esc_html( $for ) : '' ) . ( '' !== $from ? ' · From: “' . esc_html( $from ) . '”' : '' ) .
 				' · <a href="' . esc_url( scout_social_file_url( $f->ID ) ) . '">Download</a> ';
 			scout_social_form_open( 'file_remove' );
@@ -460,33 +548,36 @@ function scout_social_admin_render(): void {
 		echo '</ul><p class="description">Import a month again to replace it. The numbers come from each network’s own counts (Scout reads them from Vista Social).</p></section>';
 	}
 
-	// Reviewers and the on switch.
-	echo '<section class="sh-box"><h2 class="sh-title">Reviewers</h2>';
+	// People and sign-in.
+	echo '<section class="sh-box"><h2 class="sh-title">People and sign-in</h2>';
 	if ( $settings['links_on'] ) {
-		echo '<p class="sh-status is-good"><span class="sh-dot" aria-hidden="true"></span><strong>Reviewer links are on.</strong> <span>Each reviewer opens the page from their own link.</span></p>';
+		echo '<p class="sh-status is-good"><span class="sh-dot" aria-hidden="true"></span><strong>Sign-in is on.</strong> <span>Each person below signs in with the link and a code we email them.</span></p>';
 	} else {
-		echo '<p class="sh-status is-off"><span class="sh-dot" aria-hidden="true"></span><strong>Reviewer links are off.</strong> <span>Only Scout can open the page. Turn links on when Joy says the work is ready to show.</span></p>';
+		echo '<p class="sh-status is-off"><span class="sh-dot" aria-hidden="true"></span><strong>Sign-in is off.</strong> <span>Only Scout can open the page. Turn it on when Joy says the work is ready to show.</span></p>';
 	}
+	echo '<p><strong>Their link</strong></p>';
+	scout_social_copy_box( 'ss-link', scout_social_page_url(), 'Copy the link' );
+	echo '<p class="description">Nothing is sent to anyone from here. Send the link yourself when the work is ready to show. They type their email, we email them a 6-digit code, and their phone stays signed in for 90 days after their last visit.</p>';
 	if ( $reviewers ) {
-		echo '<div class="scout-social-scroll" style="overflow-x:auto"><table class="widefat striped"><thead><tr><th scope="col">Name</th><th scope="col">Email</th><th scope="col">Last opened</th><th scope="col"><span class="screen-reader-text">Actions</span></th></tr></thead><tbody>';
+		echo '<div style="overflow-x:auto"><table class="widefat striped"><thead><tr><th scope="col">Name</th><th scope="col">Email</th><th scope="col">Last opened</th><th scope="col"><span class="screen-reader-text">Actions</span></th></tr></thead><tbody>';
 		foreach ( $reviewers as $rid => $r ) {
 			echo '<tr><td>' . esc_html( (string) $r['name'] ) . '</td><td>' . esc_html( (string) $r['email'] ) . '</td><td>' . esc_html( $r['seen'] ? wp_date( 'M j, g:i a', (int) $r['seen'] ) : 'Not yet' ) . '</td><td>';
-			scout_social_form_open( 'new_link' );
-			echo '<input type="hidden" name="rid" value="' . esc_attr( (string) $rid ) . '"><button type="submit" class="button">Make a new link</button></form> ';
+			scout_social_form_open( 'signout' );
+			echo '<input type="hidden" name="rid" value="' . esc_attr( (string) $rid ) . '"><button type="submit" class="button">Sign them out</button></form> ';
 			scout_social_form_open( 'remove' );
 			echo '<input type="hidden" name="rid" value="' . esc_attr( (string) $rid ) . '"><button type="submit" class="button-link button-link-delete">Remove</button></form>';
 			echo '</td></tr>';
 		}
 		echo '</tbody></table></div>';
 	} else {
-		echo '<p>No reviewers yet. Add the person who says yes to posts for this brand. The page greets them by their first name.</p>';
+		echo '<p>Nobody yet. Add each person who says yes to posts for this client. The page greets them by their first name, and everything they do is logged under their name and email.</p>';
 	}
 	scout_social_form_open( 'add' );
 	echo '<p><label for="ss-name">Name</label><br><input type="text" id="ss-name" name="name" class="regular-text" autocomplete="off"></p>';
 	echo '<p><label for="ss-email">Email</label><br><input type="email" id="ss-email" name="email" class="regular-text" autocomplete="off"></p>';
-	echo '<p><button type="submit" class="button' . ( $reviewers ? '' : ' button-primary' ) . '">Add reviewer</button></p></form>';
+	echo '<p><button type="submit" class="button' . ( $reviewers ? '' : ' button-primary' ) . '">Add person</button></p></form>';
 	scout_social_form_open( $settings['links_on'] ? 'links_off' : 'links_on' );
-	echo '<p><button type="submit" class="button">' . ( $settings['links_on'] ? 'Turn reviewer links off' : 'Turn reviewer links on' ) . '</button></p></form>';
+	echo '<p><button type="submit" class="button">' . ( $settings['links_on'] ? 'Turn sign-in off' : 'Turn sign-in on' ) . '</button></p></form>';
 	echo '</section>';
 
 	// Campaign goal lines: Scout's side only; the client sees one post at a time.
@@ -524,20 +615,32 @@ function scout_social_admin_render(): void {
 	echo '<p class="description">The format is in the plugin README. Plans start in the client repo, beside the client’s post sets.</p>';
 	echo $empty ? '</section>' : '</details>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- fixed markup.
 
-	Scout_Admin_UI::fold_open( 'Help number' );
-	echo '<p>The page ends every screen with “Stuck? Call or text us at” this number. Leave it empty and the page says to call whoever sent the link.</p>';
-	scout_social_form_open( 'help_phone' );
-	echo '<p><label for="ss-phone">Phone</label><br><input type="text" id="ss-phone" name="phone" class="regular-text" value="' . esc_attr( $settings['help_phone'] ) . '"></p><p><button type="submit" class="button">Save</button></p></form>';
+	Scout_Admin_UI::fold_open( 'Client name and logo' );
+	scout_social_form_open( 'details', true );
+	echo '<p><label for="ss-dname">Name, as the page shows it</label><br><input type="text" id="ss-dname" name="name" class="regular-text" value="' . esc_attr( $row['name'] ) . '"></p>';
+	$logo = scout_social_client_logo( $row );
+	if ( '' !== $logo ) {
+		echo '<p><img src="' . esc_url( $logo ) . '" alt="" style="max-height:48px;width:auto"></p><p><label><input type="checkbox" name="logo_off" value="1"> Take the logo off</label></p>';
+	}
+	echo '<p><label for="ss-logo">' . ( '' !== $logo ? 'New logo' : 'Logo' ) . ' (PNG, JPG, WebP or SVG)</label><br><input type="file" id="ss-logo" name="logo" accept="image/png,image/jpeg,image/webp,image/svg+xml"></p>';
+	echo '<p><button type="submit" class="button">Save</button></p></form>';
 	Scout_Admin_UI::fold_close();
 
 	Scout_Admin_UI::fold_open( 'Remove every post and plan' );
-	echo '<p>Takes every post, month plan and their pictures off the page, answered or not. Use it to clear sample posts. Requests and photos the client sent stay.</p>';
+	echo '<p>Takes every post, month plan and their pictures off this client’s page, answered or not. Use it to clear sample posts. Requests and photos they sent stay.</p>';
 	scout_social_form_open( 'clear' );
 	echo '<p><label><input type="checkbox" name="sure" value="1"> Yes, remove them all</label></p>';
 	echo '<p><button type="submit" class="button button-link-delete">Remove every post and plan</button></p></form>';
 	Scout_Admin_UI::fold_close();
 
-	echo '<section class="sh-box"><h2 class="sh-title">Where this shows</h2><p><a href="' . esc_url( scout_social_page_url() ) . '" target="_blank" rel="noopener">' . esc_html( scout_social_page_url() ) . '</a>. Signed in as Scout, you see it as a preview: your answers change the page and show in To do, and send no email. Reviewers open it from their private link, with no password. It is hidden from Google, has no site menu, and loads no tracking.</p></section>';
+	Scout_Admin_UI::fold_open( 'Remove this client' );
+	echo '<p>Removes ' . esc_html( $row['name'] ) . ' and everything on their page: posts, plans, reports, requests, the photos and videos they sent, and their people. Copy anything you need into the client repo first.</p>';
+	scout_social_form_open( 'client_remove' );
+	echo '<p><label><input type="checkbox" name="sure" value="1"> Yes, remove ' . esc_html( $row['name'] ) . '</label></p>';
+	echo '<p><button type="submit" class="button button-link-delete">Remove this client</button></p></form>';
+	Scout_Admin_UI::fold_close();
+
+	echo '<section class="sh-box"><h2 class="sh-title">Where this shows</h2><p><a href="' . esc_url( scout_social_page_url() ) . '" target="_blank" rel="noopener">' . esc_html( scout_social_page_url() ) . '</a>. Signed in as Scout, you see it as a preview: your answers change the page and show in To do, and send no email. Their people sign in with their email and a code we send them. It is hidden from Google, has no site menu, and loads no tracking.</p></section>';
 
 	Scout_Admin_UI::close();
 }

@@ -4,7 +4,9 @@
    with a calendar by week, by month or one by one, and the month's report on it (Joy, 2026-12-03).
    On a phone it stacks; on a laptop a sidebar holds the parts, like a dashboard (Joy, 2026-12-03:
    "a mobile version since it stacks well... with a sidebar").
-   Draws only from the data the server sends after the private link or cookie checks out. */
+   Each client's page lives on Scout's site at /social/<client>/; their people sign in with the
+   link plus a code we email them (Joy, 2026-12-03: "lets do the link plus emailed code").
+   Draws only from the data the server sends after the sign-in cookie checks out. */
 (function () {
 	'use strict';
 
@@ -18,6 +20,9 @@
 	var sending = null;
 	var stack = ['home'];
 	var hist = true;
+	/* Signing in: which step, the email they typed, a message, when the last code went out. */
+	var S = { step: 'email', email: '', err: '', sentAt: 0, help: null, scout: false };
+	var AUTH = ['code', 'verify', 'signout'];
 
 	function esc(s) {
 		return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
@@ -41,7 +46,7 @@
 		}).then(function (res) {
 			busy = false;
 			root.removeAttribute('aria-busy');
-			if (res && res.expired) { expired(res.help); return null; }
+			if (res && res.signin && AUTH.indexOf(body.do) < 0) { signin(res); return null; }
 			if (res && res.ok && res.queue) { D = res; }
 			return res;
 		});
@@ -75,6 +80,11 @@
 		return h.phone ? 'Stuck? Call or text us at <a href="tel:' + esc(h.tel) + '">' + esc(h.phone) + '</a>' : 'Stuck? Call or text the person who sent you this link.';
 	}
 	function help() { return '<p class="ez-help">' + helpWords() + '</p>'; }
+	/** Who is signed in, with Sign out: every answer is logged under this person. */
+	function whoLine(cls) {
+		if (!D || D.preview || !D.meFull) { return ''; }
+		return '<p class="' + cls + '">Signed in as ' + esc(D.meFull) + (D.meEmail ? ' (' + esc(D.meEmail) + ')' : '') + '. <button type="button" class="ez-link ez-inline" data-signin="out">Sign out</button></p>';
+	}
 
 	/* Scout's look: the bolt (only where the site shows Scout's name) and a small label over each title */
 	function bolt() { return D && D.scout ? '<i class="ez-bolt" aria-hidden="true"></i>' : ''; }
@@ -84,7 +94,7 @@
 		var b = D.brand || {};
 		var logo = b.logo ? '<img class="ez-logo" src="' + esc(b.logo) + '" alt="' + esc(b.name) + '">' : '<p class="ez-brand">' + esc(b.name) + '</p>';
 		return '<header class="ez-head">' + logo + '<span class="ez-made">' + bolt() + 'Social center</span></header>' +
-			(D.preview ? '<p class="ez-preview">You’re previewing this page as Scout. Your answers show in To do and send no email.' + (D.linksOn ? '' : ' Reviewer links are off, so only Scout can open it.') + '</p>' : '');
+			(D.preview ? '<p class="ez-preview">You’re previewing this page as Scout. Your answers show in To do and send no email.' + (D.linksOn ? '' : ' Sign-in is off, so only Scout can open it.') + '</p>' : '');
 	}
 
 	function back(extra) {
@@ -192,7 +202,7 @@
 			'<div class="ez-dash"><div class="ez-main">' + first + calendar() + '</div><div class="ez-side">' + reportCard() +
 			'<div class="ez-tiles">' + tiles.map(function (t) {
 				return '<button type="button" class="ez-tile" data-go="' + t[0] + '"><span class="ez-tile-text"><b>' + esc(t[1]) + '</b><span>' + esc(t[2]) + '</span></span><span class="ez-row-go" aria-hidden="true">›</span></button>';
-			}).join('') + '</div></div></div>' + help();
+			}).join('') + '</div></div></div>' + help() + whoLine('ez-help ez-who');
 	}
 
 	/* ---------- Calendar: by week, by month, or one by one ---------- */
@@ -623,7 +633,7 @@
 			var n = count[p[0]] || 0;
 			return '<li><button type="button" class="ez-sb-item" data-go="' + p[0] + '"' + (on === p[0] ? ' aria-current="page"' : '') + (sending ? ' disabled' : '') + '>' + esc(p[1]) +
 				(n ? '<span class="ez-badge" aria-hidden="true">' + n + '</span><span class="ez-sr">, ' + n + (n === 1 ? ' needs' : ' need') + ' you</span>' : '') + '</button></li>';
-		}).join('') + '</ul><p class="ez-sb-help">' + helpWords() + '</p></div>';
+		}).join('') + '</ul><p class="ez-sb-help">' + helpWords() + '</p>' + whoLine('ez-sb-who') + '</div>';
 	}
 
 	function draw() {
@@ -652,6 +662,7 @@
 		window.scrollTo(0, 0);
 	}
 	window.addEventListener('popstate', function (e) {
+		if (!D) { return; }
 		if (sending) { try { history.pushState({ go: 'sending' }, ''); } catch (err) { hist = false; } return; }
 		if (stack.length > 1) { stack.pop(); }
 		var go = (e.state && e.state.go) || 'home';
@@ -787,6 +798,7 @@
 		var b = e.target.closest('button');
 		if (!b || busy || sending) { return; }
 		var d = b.dataset;
+		if (d.signin) { signinAct(d.signin); return; }
 		if (d.back) {
 			if (hist && stack.length > 1) { history.back(); } else { if (stack.length > 1) { stack.pop(); } draw(); }
 			return;
@@ -850,20 +862,112 @@
 
 	/* ---------- Start ---------- */
 
-	function expired(h) {
-		document.title = 'This link has stopped working';
-		if (side && app) { side.hidden = true; app.classList.remove('has-sb'); }
-		root.innerHTML = '<div class="ez-card ez-clear"><h1 tabindex="-1">This link has stopped working.</h1>' +
-			(h && h.phone ? '<p class="ez-lead">Call or text us at <a href="tel:' + esc(h.tel) + '">' + esc(h.phone) + '</a> and we’ll send you a new one.</p>' : '<p class="ez-lead">Ask the person who sent it for a new one.</p>') + '</div>';
+	/* ---------- Signing in: the link, then a code we email them ---------- */
+
+	var NET = 'We couldn’t reach the page. Check your internet connection, then try again.';
+
+	function signinScreen() {
+		var h = S.help || {};
+		var helpLine = h.phone ? 'Stuck? Call or text us at <a href="tel:' + esc(h.tel) + '">' + esc(h.phone) + '</a>' : 'Stuck? Call or text the person who sent you this link.';
+		var top = '<header class="ez-head ez-head-in"><span class="ez-made">' + (S.scout ? '<i class="ez-bolt" aria-hidden="true"></i>' : '') + 'Social center</span></header>';
+		var err = S.err ? '<p class="ez-nudge" role="alert">' + esc(S.err) + '</p>' : '';
+		if (S.step === 'code') {
+			return top + '<section class="ez-card ez-signin">' + eb('Step 2 of 2') + '<h1 tabindex="-1">Check your email.</h1>' +
+				'<p class="ez-lead">If <b>' + esc(S.email) + '</b> is on our list, we just sent it a 6-digit code. It works for 15 minutes.</p>' +
+				'<form class="ez-field" data-form="code" novalidate><label for="ez-code">Your code</label>' +
+				'<input class="ez-input ez-code" id="ez-code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required>' + err +
+				'<div class="ez-actions"><button type="submit" class="ez-btn ez-go">Sign in</button></div></form>' +
+				'<p class="ez-signin-more"><button type="button" class="ez-link ez-inline" data-signin="resend">Send a new code</button><button type="button" class="ez-link ez-inline" data-signin="other">Use a different email</button></p></section>' +
+				'<p class="ez-help">Nothing came? Check your spam folder. ' + helpLine + '</p>';
+		}
+		return top + '<section class="ez-card ez-signin">' + eb('Step 1 of 2') + '<h1 tabindex="-1">Sign in to see your posts.</h1>' +
+			'<p class="ez-lead">Type your email and we’ll send you a code. You’ll stay signed in here after that.</p>' +
+			'<form class="ez-field" data-form="email" novalidate><label for="ez-email">Your email</label>' +
+			'<input class="ez-input" id="ez-email" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" value="' + esc(S.email) + '" required>' + err +
+			'<div class="ez-actions"><button type="submit" class="ez-btn ez-go">Send me a code</button></div></form></section>' +
+			'<p class="ez-help">' + helpLine + '</p>';
 	}
 
-	var key = '';
-	try { key = new URLSearchParams(window.location.search).get('k') || ''; } catch (e) { key = ''; }
-	api({ do: 'load', k: key }).then(function (res) {
+	function drawSignin() {
+		document.title = 'Sign in: Social center';
+		if (side && app) { side.hidden = true; app.classList.remove('has-sb'); }
+		root.className = 'ez is-top';
+		root.innerHTML = signinScreen();
+		var f = root.querySelector('input');
+		if (f) { f.focus({ preventScroll: true }); }
+	}
+
+	/** The site asked them to sign in: on first visit, after Sign out, or when Scout signed them out. */
+	function signin(res) {
+		D = null;
+		stack = ['home'];
+		S.help = res.help || null;
+		S.scout = !!res.scout;
+		S.step = 'email';
+		S.err = '';
+		drawSignin();
+	}
+
+	function sendCode() {
+		if (S.sentAt && Date.now() - S.sentAt < 60000) {
+			S.err = 'We just sent one. Give it a minute to arrive, then try again.';
+			drawSignin();
+			return;
+		}
+		S.err = '';
+		api({ do: 'code', email: S.email }).then(function (res) {
+			if (!res || res.error === 'network') { S.err = NET; drawSignin(); return; }
+			S.step = 'code';
+			S.sentAt = Date.now();
+			drawSignin();
+		});
+	}
+
+	function verify(code) {
+		api({ do: 'verify', email: S.email, code: code }).then(function (res) {
+			if (res && res.ok && res.queue) { S.err = ''; S.sentAt = 0; begin(); return; }
+			S.err = !res || res.error === 'network' ? NET : 'That code didn’t work. Check the newest email from us, or send a new code.';
+			drawSignin();
+		});
+	}
+
+	function signinAct(what) {
+		if (what === 'resend') { sendCode(); return; }
+		if (what === 'other') { S.step = 'email'; S.err = ''; drawSignin(); return; }
+		if (what === 'out') {
+			api({ do: 'signout' }).then(function (res) { signin(res && res.signin ? res : {}); S.email = ''; drawSignin(); });
+		}
+	}
+
+	root.addEventListener('submit', function (e) {
+		var f = e.target.closest('form[data-form]');
+		if (!f) { return; }
+		e.preventDefault();
+		if (busy) { return; }
+		if (f.getAttribute('data-form') === 'email') {
+			S.email = (f.elements.email.value || '').trim();
+			if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(S.email)) { S.err = 'Type your whole email, like name@example.com.'; drawSignin(); return; }
+			S.sentAt = 0;
+			sendCode();
+			return;
+		}
+		var code = (f.elements.code.value || '').replace(/\D/g, '');
+		if (code.length !== 6) { S.err = 'The code is 6 numbers. You’ll find it in the email from us.'; drawSignin(); return; }
+		verify(code);
+	});
+
+	/* ---------- Start ---------- */
+
+	function begin() {
+		document.title = (D.brand && D.brand.name ? D.brand.name + ': ' : '') + 'Social center';
+		stack = ['home'];
 		try { history.replaceState({ go: 'home' }, '', window.location.pathname); } catch (e) { hist = false; }
+		draw();
+	}
+
+	api({ do: 'load' }).then(function (res) {
 		if (!res) { return; }
 		if (!res.ok) { root.innerHTML = failed(); T.retry = function () { window.location.reload(); }; return; }
-		document.title = (D.brand && D.brand.name ? D.brand.name + ': ' : '') + 'your social posts';
-		draw();
+		begin();
 	});
 }());

@@ -63,17 +63,18 @@ function scout_social_register_type(): void {
 }
 
 /**
- * Settings: links_on (reviewer links work), campaigns (name => goal line, Scout's side only),
- * updated_at, and help_phone (the number at the foot of every screen: Scout's, unless a
- * white-label site sets its own).
+ * Settings. For the current client: links_on (their people can sign in), campaigns (name =>
+ * goal line, Scout's side only) and updated_at. For every client: help_phone (the number at the
+ * foot of every screen: Scout's, unless a white-label site sets its own).
  */
 function scout_social_settings(): array {
-	$s = get_option( SCOUT_SOCIAL_SETTINGS, array() );
-	$s = is_array( $s ) ? $s : array();
+	$s   = get_option( SCOUT_SOCIAL_SETTINGS, array() );
+	$s   = is_array( $s ) ? $s : array();
+	$row = scout_social_client_row();
 	return array(
-		'links_on'   => ! empty( $s['links_on'] ),
-		'campaigns'  => isset( $s['campaigns'] ) && is_array( $s['campaigns'] ) ? $s['campaigns'] : array(),
-		'updated_at' => (int) ( $s['updated_at'] ?? 0 ),
+		'links_on'   => $row ? $row['on'] : false,
+		'campaigns'  => $row ? $row['campaigns'] : array(),
+		'updated_at' => $row ? $row['updated_at'] : 0,
 		'help_phone' => isset( $s['help_phone'] ) ? (string) $s['help_phone'] : ( Scout_Admin_UI::branded() ? '(984) 325-9661' : '' ),
 	);
 }
@@ -87,7 +88,18 @@ function scout_social_help(): array {
 }
 
 function scout_social_save_settings( array $s ): void {
-	update_option( SCOUT_SOCIAL_SETTINGS, array_merge( scout_social_settings(), $s ), false );
+	if ( array_key_exists( 'help_phone', $s ) ) {
+		update_option( SCOUT_SOCIAL_SETTINGS, array( 'help_phone' => (string) $s['help_phone'] ), false );
+	}
+	$client = array();
+	foreach ( array( 'links_on' => 'on', 'campaigns' => 'campaigns', 'updated_at' => 'updated_at' ) as $k => $field ) {
+		if ( array_key_exists( $k, $s ) ) {
+			$client[ $field ] = $s[ $k ];
+		}
+	}
+	if ( $client && '' !== scout_social_client() ) {
+		scout_social_client_save( scout_social_client(), $client );
+	}
 }
 
 /** Scout Core's Change log records edits people make; these writes come from Scout's tools. */
@@ -343,7 +355,7 @@ function scout_social_note( int $id, array $line ): void {
  * @param array  $who  name, rid (reviewer id or user:<id>), via (link | preview).
  */
 function scout_social_answer( int $id, string $what, string $note, array $who ): bool {
-	if ( SCOUT_SOCIAL_TYPE !== get_post_type( $id ) || 'waiting' !== get_post_meta( $id, '_ss_state', true ) ) {
+	if ( SCOUT_SOCIAL_TYPE !== get_post_type( $id ) || ! scout_social_mine( $id ) || 'waiting' !== get_post_meta( $id, '_ss_state', true ) ) {
 		return false;
 	}
 	if ( ! in_array( $what, array( 'approved', 'changes', 'skipped' ), true ) ) {
@@ -357,11 +369,12 @@ function scout_social_answer( int $id, string $what, string $note, array $who ):
 	scout_social_note(
 		$id,
 		array(
-			'what' => $what,
-			'note' => $note,
-			'who'  => (string) ( $who['name'] ?? '' ),
-			'rid'  => (string) ( $who['rid'] ?? '' ),
-			'via'  => (string) ( $who['via'] ?? 'link' ),
+			'what'  => $what,
+			'note'  => $note,
+			'who'   => (string) ( $who['name'] ?? '' ),
+			'email' => (string) ( $who['email'] ?? '' ),
+			'rid'   => (string) ( $who['rid'] ?? '' ),
+			'via'   => (string) ( $who['via'] ?? 'link' ),
 		)
 	);
 	/**
@@ -382,7 +395,7 @@ function scout_social_answer( int $id, string $what, string $note, array $who ):
  * @param array $who name, rid, via.
  */
 function scout_social_post_undo( int $id, array $who ): bool {
-	if ( SCOUT_SOCIAL_TYPE !== get_post_type( $id ) ) {
+	if ( SCOUT_SOCIAL_TYPE !== get_post_type( $id ) || ! scout_social_mine( $id ) ) {
 		return false;
 	}
 	$state   = (string) get_post_meta( $id, '_ss_state', true );

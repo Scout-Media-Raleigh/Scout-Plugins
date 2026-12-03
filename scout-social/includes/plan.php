@@ -277,10 +277,10 @@ function scout_social_plan_data( WP_Post $p ): array {
 /**
  * Answer a plan: approved (looks good) or changes (with a note).
  *
- * @param array $who name, rid, via.
+ * @param array $who name, email, rid, via.
  */
 function scout_social_plan_answer( int $id, string $what, string $note, array $who ): bool {
-	if ( SCOUT_SOCIAL_PLAN !== get_post_type( $id ) || 'waiting' !== get_post_meta( $id, '_ssp_state', true ) ) {
+	if ( SCOUT_SOCIAL_PLAN !== get_post_type( $id ) || ! scout_social_mine( $id ) || 'waiting' !== get_post_meta( $id, '_ssp_state', true ) ) {
 		return false;
 	}
 	if ( ! in_array( $what, array( 'approved', 'changes' ), true ) ) {
@@ -294,11 +294,12 @@ function scout_social_plan_answer( int $id, string $what, string $note, array $w
 	scout_social_plan_line(
 		$id,
 		array(
-			'what' => $what,
-			'note' => $note,
-			'who'  => (string) ( $who['name'] ?? '' ),
-			'rid'  => (string) ( $who['rid'] ?? '' ),
-			'via'  => (string) ( $who['via'] ?? 'link' ),
+			'what'  => $what,
+			'note'  => $note,
+			'who'   => (string) ( $who['name'] ?? '' ),
+			'email' => (string) ( $who['email'] ?? '' ),
+			'rid'   => (string) ( $who['rid'] ?? '' ),
+			'via'   => (string) ( $who['via'] ?? 'link' ),
 		)
 	);
 	return true;
@@ -307,10 +308,10 @@ function scout_social_plan_answer( int $id, string $what, string $note, array $w
 /**
  * Answer a photo ask: sent (photos came with it) or none ("I don't have one").
  *
- * @param array $who name, rid, via.
+ * @param array $who name, email, rid, via.
  */
 function scout_social_need_answer( int $id, string $key, string $what, array $who ): bool {
-	if ( SCOUT_SOCIAL_PLAN !== get_post_type( $id ) || ! in_array( $what, array( 'sent', 'none' ), true ) ) {
+	if ( SCOUT_SOCIAL_PLAN !== get_post_type( $id ) || ! scout_social_mine( $id ) || ! in_array( $what, array( 'sent', 'none' ), true ) ) {
 		return false;
 	}
 	$found = false;
@@ -324,10 +325,11 @@ function scout_social_need_answer( int $id, string $key, string $what, array $wh
 		return false;
 	}
 	$needs[ $key ] = array(
-		'what' => $what,
-		'at'   => time(),
-		'who'  => (string) ( $who['name'] ?? '' ),
-		'rid'  => (string) ( $who['rid'] ?? '' ),
+		'what'  => $what,
+		'at'    => time(),
+		'who'   => (string) ( $who['name'] ?? '' ),
+		'email' => (string) ( $who['email'] ?? '' ),
+		'rid'   => (string) ( $who['rid'] ?? '' ),
 	);
 	update_post_meta( $id, '_ssp_needs', $needs );
 	return true;
@@ -340,7 +342,7 @@ function scout_social_need_answer( int $id, string $key, string $what, array $wh
  * @param array  $who   name, rid, via.
  */
 function scout_social_plan_undo( int $id, string $key, array $who ): bool {
-	if ( SCOUT_SOCIAL_PLAN !== get_post_type( $id ) ) {
+	if ( SCOUT_SOCIAL_PLAN !== get_post_type( $id ) || ! scout_social_mine( $id ) ) {
 		return false;
 	}
 	$rid = (string) ( $who['rid'] ?? '' );

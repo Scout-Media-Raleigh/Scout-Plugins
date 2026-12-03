@@ -73,7 +73,7 @@ function scout_social_ask_states(): array {
 /**
  * Save a request in the client's own words.
  *
- * @param array $who name, rid, via.
+ * @param array $who name, email, rid, via.
  */
 function scout_social_add_ask( string $text, array $who ): int {
 	$text = trim( substr( sanitize_textarea_field( $text ), 0, 2000 ) );
@@ -101,6 +101,7 @@ function scout_social_add_ask( string $text, array $who ): int {
 			'_ssa_status' => 'got',
 			'_ssa_word'   => '',
 			'_ssa_who'    => (string) ( $who['name'] ?? '' ),
+			'_ssa_email'  => (string) ( $who['email'] ?? '' ),
 			'_ssa_rid'    => (string) ( $who['rid'] ?? '' ),
 			'_ssa_via'    => (string) ( $who['via'] ?? 'link' ),
 			'_ssa_at'     => time(),
@@ -156,7 +157,7 @@ function scout_social_upload_limit(): int {
  * It waits as a draft until the client finishes ("Send photos"); unfinished ones leave in a day.
  *
  * @param array $file An entry from $_FILES.
- * @param array $who  name, rid, via.
+ * @param array $who  name, email, rid, via.
  * @return array{ok:bool,id?:int,error?:string}
  */
 function scout_social_take_upload( array $file, array $who ): array {
@@ -209,14 +210,15 @@ function scout_social_take_upload( array $file, array $who ): array {
 	}
 	foreach (
 		array(
-			'_ssf_file' => $name,
-			'_ssf_kind' => in_array( $ext, array( 'mp4', 'mov', 'webm' ), true ) ? 'video' : 'photo',
-			'_ssf_name' => $orig,
-			'_ssf_size' => (int) filesize( $dir . '/' . $name ),
-			'_ssf_who'  => (string) ( $who['name'] ?? '' ),
-			'_ssf_rid'  => $rid,
-			'_ssf_via'  => (string) ( $who['via'] ?? 'link' ),
-			'_ssf_at'   => time(),
+			'_ssf_file'  => $name,
+			'_ssf_kind'  => in_array( $ext, array( 'mp4', 'mov', 'webm' ), true ) ? 'video' : 'photo',
+			'_ssf_name'  => $orig,
+			'_ssf_size'  => (int) filesize( $dir . '/' . $name ),
+			'_ssf_who'   => (string) ( $who['name'] ?? '' ),
+			'_ssf_email' => (string) ( $who['email'] ?? '' ),
+			'_ssf_rid'   => $rid,
+			'_ssf_via'   => (string) ( $who['via'] ?? 'link' ),
+			'_ssf_at'    => time(),
 		) as $k => $v
 	) {
 		update_post_meta( (int) $id, $k, $v );
@@ -231,13 +233,13 @@ function scout_social_take_upload( array $file, array $who ): array {
  * @param int[] $ids   Draft files this reviewer sent.
  * @param array $about for (a label: "the post on Friday, January 29", "a request", or ""),
  *                     ref (need-…, ask-…, or ""), people (no | yes), ok (yes | no | ""), from.
- * @param array $who   name, rid, via.
+ * @param array $who   name, email, rid, via.
  * @return int[] The files sent.
  */
 function scout_social_send_files( array $ids, array $about, array $who ): array {
 	$sent = array();
 	foreach ( array_slice( array_unique( array_map( 'intval', $ids ) ), 0, 100 ) as $id ) {
-		if ( SCOUT_SOCIAL_UPLOAD !== get_post_type( $id ) || 'draft' !== get_post_status( $id ) || (string) get_post_meta( $id, '_ssf_rid', true ) !== (string) ( $who['rid'] ?? '' ) ) {
+		if ( SCOUT_SOCIAL_UPLOAD !== get_post_type( $id ) || ! scout_social_mine( $id ) || 'draft' !== get_post_status( $id ) || (string) get_post_meta( $id, '_ssf_rid', true ) !== (string) ( $who['rid'] ?? '' ) ) {
 			continue;
 		}
 		scout_social_quiet( static fn() => wp_update_post( array( 'ID' => $id, 'post_status' => 'publish' ) ) );
@@ -287,7 +289,7 @@ function scout_social_file_delete( int $id ): void {
 /* Events: To do rows and Scout's email                                */
 /* ------------------------------------------------------------------ */
 
-/** Every event, newest last: id, at, who, rid, via, what, label, note, ref, done, mailed. */
+/** Every event, newest last: id, client, at, who, email, rid, via, what, label, note, ref, done, mailed. */
 function scout_social_events(): array {
 	$e = get_option( SCOUT_SOCIAL_EVENTS, array() );
 	return is_array( $e ) ? $e : array();
@@ -301,7 +303,7 @@ function scout_social_save_events( array $all ): void {
  * Record something the client did. The label leaves out the name: "said yes to the Instagram
  * post for Friday, December 4".
  *
- * @param array $who name, rid, via.
+ * @param array $who name, email, rid, via.
  */
 function scout_social_event( string $what, string $label, string $note, array $who, string $ref = '' ): string {
 	$all   = scout_social_events();
@@ -309,8 +311,10 @@ function scout_social_event( string $what, string $label, string $note, array $w
 	$via   = (string) ( $who['via'] ?? 'link' );
 	$all[] = array(
 		'id'     => $id,
+		'client' => scout_social_client(),
 		'at'     => time(),
 		'who'    => (string) ( $who['name'] ?? '' ),
+		'email'  => (string) ( $who['email'] ?? '' ),
 		'rid'    => (string) ( $who['rid'] ?? '' ),
 		'via'    => $via,
 		'what'   => $what,
@@ -331,7 +335,7 @@ function scout_social_event( string $what, string $label, string $note, array $w
  * "Oops, take that back": the answer's event goes quietly if Scout has not seen it yet;
  * otherwise a new event says they took it back.
  *
- * @param array $who name, rid, via.
+ * @param array $who name, email, rid, via.
  */
 function scout_social_event_undo( string $ref, string $label, array $who ): void {
 	$all = scout_social_events();
@@ -350,9 +354,10 @@ function scout_social_event_undo( string $ref, string $label, array $who ): void
 }
 
 function scout_social_event_done( string $id ): void {
-	$all = scout_social_events();
+	$all  = scout_social_events();
+	$slug = scout_social_client();
 	foreach ( $all as &$e ) {
-		if ( 'all' === $id || $e['id'] === $id ) {
+		if ( ( 'all' === $id && ( '' === $slug || ( $e['client'] ?? '' ) === $slug ) ) || $e['id'] === $id ) {
 			$e['done'] = 1;
 		}
 	}
@@ -360,14 +365,25 @@ function scout_social_event_done( string $id ): void {
 	scout_social_save_events( $all );
 }
 
-/** Events Scout has not marked done, newest first. */
+/** Events Scout has not marked done, newest first: the current client's, or every client's when none is chosen. */
 function scout_social_open_events(): array {
-	return array_reverse( array_values( array_filter( scout_social_events(), static fn( $e ) => empty( $e['done'] ) ) ) );
+	$slug = scout_social_client();
+	return array_reverse( array_values( array_filter( scout_social_events(), static fn( $e ) => empty( $e['done'] ) && ( '' === $slug || ( $e['client'] ?? '' ) === $slug ) ) ) );
 }
 
-/** One event as a sentence: "Andy-John said yes to … : “note”". */
-function scout_social_event_text( array $e, bool $with_note = true ): string {
-	$line = trim( $e['who'] . ' ' . $e['label'] );
+/** The client an event belongs to, by name. */
+function scout_social_event_client( array $e ): string {
+	$row = scout_social_client_row( (string) ( $e['client'] ?? '' ) );
+	return $row ? $row['name'] : '';
+}
+
+/**
+ * One event as a sentence: "Sam said yes to … : “note”". With the email, for Scout's own
+ * log: "Sam (sam@example.com) said yes to …".
+ */
+function scout_social_event_text( array $e, bool $with_note = true, bool $with_email = false ): string {
+	$who  = (string) $e['who'] . ( $with_email && '' !== (string) ( $e['email'] ?? '' ) && 'preview' !== $e['via'] ? ' (' . $e['email'] . ')' : '' );
+	$line = trim( $who . ' ' . $e['label'] );
 	if ( $with_note && '' !== (string) $e['note'] ) {
 		$line .= ': “' . $e['note'] . '”';
 	}
@@ -383,14 +399,15 @@ add_filter(
 			return $items;
 		}
 		foreach ( array_slice( scout_social_open_events(), 0, 50 ) as $e ) {
+			$client  = scout_social_event_client( $e );
 			$items[] = array(
 				'id'      => 'social-' . $e['id'],
 				'kind'    => 'other',
-				'label'   => 'Social center',
+				'label'   => 'Social center' . ( '' !== $client ? ': ' . $client : '' ),
 				'from'    => scout_social_event_text( $e, false ),
 				'preview' => '' !== (string) $e['note'] ? '“' . $e['note'] . '”' : 'Open Social center setup to see it and mark it done.',
 				'when'    => (int) $e['at'],
-				'url'     => scout_social_admin_url() . '#ss-new',
+				'url'     => scout_social_admin_url( array( 'client' => (string) ( $e['client'] ?? '' ) ) ) . '#ss-new',
 				'waiting' => true,
 			);
 		}
@@ -408,31 +425,40 @@ function scout_social_notify_to(): string {
 	return (string) apply_filters( 'scout_social_notify_to', $to );
 }
 
-/** One email with everything the client did since the last one. */
+/** One email per client with everything their people did since the last one, each line with who did it. */
 add_action(
 	'scout_social_mail',
 	static function () {
 		$all  = scout_social_events();
-		$todo = array_values( array_filter( $all, static fn( $e ) => empty( $e['mailed'] ) ) );
-		if ( ! $todo ) {
-			return;
+		$todo = array();
+		foreach ( $all as $e ) {
+			if ( empty( $e['mailed'] ) ) {
+				$todo[ (string) ( $e['client'] ?? '' ) ][] = $e;
+			}
 		}
-		$site  = wp_specialchars_decode( (string) get_bloginfo( 'name' ), ENT_QUOTES );
-		$site  = '' !== $site ? $site : (string) wp_parse_url( home_url(), PHP_URL_HOST );
-		$lines = array();
-		foreach ( $todo as $e ) {
-			$line    = scout_social_event_text( $e );
-			$lines[] = wp_date( 'M j, g:i a', (int) $e['at'] ) . '. ' . $line . ( preg_match( '/[.?!]”?$/u', $line ) ? '' : '.' );
+		$mailed = array();
+		foreach ( $todo as $slug => $list ) {
+			$client = scout_social_event_client( $list[0] );
+			$client = '' !== $client ? $client : wp_specialchars_decode( (string) get_bloginfo( 'name' ), ENT_QUOTES );
+			$lines  = array();
+			foreach ( $list as $e ) {
+				$line    = scout_social_event_text( $e, true, true );
+				$lines[] = wp_date( 'M j, g:i a', (int) $e['at'] ) . '. ' . $line . ( preg_match( '/[.?!]”?$/u', $line ) ? '' : '.' );
+			}
+			$subject = 1 === count( $list )
+				? sprintf( '%1$s: %2$s', $client, scout_social_event_text( $list[0], false ) )
+				: sprintf( '%1$s: %2$d new things in the Social center', $client, count( $list ) );
+			$body = sprintf( "New in the Social center for %s:\n\n", $client ) . implode( "\n\n", $lines ) .
+				"\n\nSee it and mark it done: " . scout_social_admin_url( array( 'client' => (string) $slug ) ) . "#ss-new\n";
+			if ( wp_mail( scout_social_notify_to(), $subject, $body ) ) {
+				$mailed[] = (string) $slug;
+			}
 		}
-		$subject = 1 === count( $todo )
-			? sprintf( '%1$s: %2$s', $site, scout_social_event_text( $todo[0], false ) )
-			: sprintf( '%1$s: %2$d new things in the Social center', $site, count( $todo ) );
-		$body = sprintf( "New in the Social center on %1\$s (%2\$s):\n\n", $site, home_url( '/' ) ) . implode( "\n\n", $lines ) .
-			"\n\nSee it and mark it done: " . scout_social_admin_url() . "#ss-new\n";
-		$sent = wp_mail( scout_social_notify_to(), $subject, $body );
-		if ( $sent ) {
+		if ( $mailed ) {
 			foreach ( $all as &$e ) {
-				$e['mailed'] = 1;
+				if ( in_array( (string) ( $e['client'] ?? '' ), $mailed, true ) ) {
+					$e['mailed'] = 1;
+				}
 			}
 			unset( $e );
 			scout_social_save_events( $all );
@@ -443,8 +469,9 @@ add_action(
 /** Dated, word-for-word lines for the client repo's inputs or critique log (content playbook 2.2). */
 function scout_social_notes_for_repo(): string {
 	$out = array();
+	$slug = scout_social_client();
 	foreach ( scout_social_events() as $e ) {
-		if ( 'preview' === $e['via'] || '' === (string) $e['note'] ) {
+		if ( 'preview' === $e['via'] || '' === (string) $e['note'] || ( $e['client'] ?? '' ) !== $slug ) {
 			continue;
 		}
 		$out[] = '- ' . wp_date( 'Y-m-d', (int) $e['at'] ) . ', ' . $e['who'] . ' (Social center): ' . $e['label'] . ': "' . $e['note'] . '"';
