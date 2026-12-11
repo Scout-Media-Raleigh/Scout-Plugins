@@ -217,6 +217,8 @@ jobs:
         run: php tools/tests/forms-guard-content.php
       - name: Forms Guard refuses List answers that carry hidden code (no WordPress needed)
         run: php tools/tests/forms-guard-serialized.php
+      - name: Forms Guard beside Recon's forms plugin, tracking fields and the check report (no WordPress needed)
+        run: php tools/tests/forms-guard-recon.php
       - name: Test builds, form email and review total rows, hidden-from-Google alert (no WordPress needed)
         run: php tools/tests/fleet-checks.php
       - name: Search engines row on live and staging sites (no WordPress needed)

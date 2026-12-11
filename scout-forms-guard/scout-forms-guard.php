@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Scout Forms Guard
  * Description:       In-house spam protection for Gravity Forms: a hidden honeypot, a time trap, and a signed token. Also refuses files sent to File Upload fields set to Hidden and list answers that carry hidden code (two reported Gravity Forms security flaws), and names the upload fields for you to fix. No reCAPTCHA, no Akismet, no third-party calls.
- * Version:           0.3.7
+ * Version:           0.3.8
  * Requires at least: 6.5
  * Requires PHP:      8.0
  * Requires Plugins:  gravityforms
@@ -45,12 +45,26 @@ final class Scout_Forms_Guard {
 	/** @var bool Did we block the current submission? */
 	private static $blocked = false;
 
+	/**
+	 * Recon's forms plugin adds hidden fields numbered from here to every form, holding where
+	 * the visitor came from (Recon's capture contract, section 6: field ids 9001 and up).
+	 */
+	const RECON_FIELDS_FROM = 9001;
+
+	/** Form ids whose submission passed the honeypot, the token and the time trap in this request. */
+	private static $passed = array();
+
+	/** Form ids whose entry the message check marked as spam in this request. */
+	private static $flagged = array();
+
 	public static function init() {
 		add_filter( 'gform_get_form_filter', array( __CLASS__, 'inject' ), 10, 2 );
 		add_filter( 'gform_validation', array( __CLASS__, 'validate' ) );
 		add_filter( 'gform_validation_message', array( __CLASS__, 'message' ), 10, 2 );
 		add_filter( 'gform_entry_is_spam', array( __CLASS__, 'content_spam' ), 10, 3 );
 		add_filter( 'gform_pre_validation', array( __CLASS__, 'fix_website_urls' ) );
+		// Tells Recon's forms plugin, on a site that runs it, that this entry was checked.
+		add_filter( 'recon_gfa_spam_check', array( __CLASS__, 'report_check' ), 10, 3 );
 	}
 
 	/**
@@ -137,7 +151,31 @@ final class Scout_Forms_Guard {
 			return self::fail( $validation_result );
 		}
 
+		self::$passed[ $form_id ] = true;
 		return $validation_result;
+	}
+
+	/**
+	 * Recon's forms plugin tags a lead "Verified" only when something checked it for spam, and
+	 * asks through its recon_gfa_spam_check filter. Answers yes only for a submission that
+	 * passed validate() in this same request and that the message check did not mark as spam.
+	 * An entry made any other way (in the dashboard, by an import) gets no answer, so Recon
+	 * reads it as not checked. Does nothing on a site without Recon.
+	 *
+	 * @param mixed $check What an earlier reporter answered, or null.
+	 * @param array $entry Gravity Forms entry.
+	 * @param array $form  Gravity Forms form.
+	 * @return mixed array( name, passed ) or $check unchanged.
+	 */
+	public static function report_check( $check, $entry = array(), $form = array() ) {
+		$form_id = is_array( $form ) && isset( $form['id'] ) ? (int) $form['id'] : 0;
+		if ( ! $form_id || empty( self::$passed[ $form_id ] ) || ! empty( self::$flagged[ $form_id ] ) ) {
+			return $check;
+		}
+		return array(
+			'name'   => 'Spam protection',
+			'passed' => true,
+		);
 	}
 
 	/**
@@ -202,20 +240,31 @@ final class Scout_Forms_Guard {
 		if ( $is_spam || ! apply_filters( 'scout_forms_guard_content_check', true, $form ) ) {
 			return $is_spam;
 		}
-		// A Website field is the visitor's own site, which they are asked for.
+		// A Website field is the visitor's own site, which they are asked for. A Hidden field
+		// is never typed by the visitor: it holds tracking values such as a landing page
+		// address or "chatgpt.com" as the source, which are not a pitch.
 		$skip = array();
 		foreach ( (array) rgar( $form, 'fields' ) as $field ) {
-			if ( is_object( $field ) && 'website' === $field->type ) {
+			if ( is_object( $field ) && in_array( $field->type, array( 'website', 'hidden' ), true ) ) {
 				$skip[] = (string) $field->id;
 			}
 		}
 		$text = '';
 		foreach ( (array) $entry as $key => $value ) {
-			if ( is_string( $value ) && preg_match( '/^\d+(\.\d+)?$/', (string) $key ) && ! in_array( (string) $key, $skip, true ) ) {
-				$text .= ' ' . $value;
+			if ( ! is_string( $value ) || ! preg_match( '/^(\d+)(\.\d+)?$/', (string) $key, $id ) ) {
+				continue;
 			}
+			// Recon's own fields, whatever type the form reports for them.
+			if ( (int) $id[1] >= self::RECON_FIELDS_FROM || in_array( $id[1], $skip, true ) ) {
+				continue;
+			}
+			$text .= ' ' . $value;
 		}
 		if ( self::looks_like_spam( $text ) ) {
+			$form_id = is_array( $form ) && isset( $form['id'] ) ? (int) $form['id'] : 0;
+			if ( $form_id ) {
+				self::$flagged[ $form_id ] = true;
+			}
 			self::record_block( $form );
 			return true;
 		}

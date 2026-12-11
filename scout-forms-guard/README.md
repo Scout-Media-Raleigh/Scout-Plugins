@@ -10,6 +10,16 @@ third-party calls. Three layers, all invisible to real visitors:
    forged or copied submission fails the check.
 4. **What the message says:** an entry that links to another website or uses a known pitch ("search index", "backlink") is marked as spam. The visitor sees the normal confirmation, no email goes out, and the entry waits in the form's Spam folder.
 
+## Beside Recon
+
+A site can run Recon's forms plugin too. The two do different jobs: Forms Guard stops spam, Recon records where a real lead came from. They are built to sit side by side:
+
+- **The message check leaves tracking fields alone.** Recon adds hidden fields to every form (numbered 9001 and up) holding the visitor's source and landing page. The check for links to other websites skips them and every Hidden field, because a visitor never types in those.
+- **Recon is told the entry was checked.** Recon tags a lead "Verified" only when a spam check ran. Forms Guard answers Recon's `recon_gfa_spam_check` filter with `Spam protection`, passed, for a submission that passed all three layers and the message check. An entry made in the dashboard or by an import gets no answer.
+- Recon's side of the rules is its capture contract, sections 6.2 and 6.3.
+
+Test: `php tools/tests/forms-guard-recon.php`.
+
 ## Hidden upload guard
 
 A reported critical Gravity Forms flaw (CVE-2026-84434, reported 9.8) lets a
