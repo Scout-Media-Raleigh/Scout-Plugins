@@ -1,5 +1,10 @@
 # Scout Forms Guard — Changelog
 
+## 0.3.8 (2026-12-11)
+
+- **Fix: a real lead is no longer marked as spam because of where it came from.** The message check (0.3.2) marks an entry as spam when it links to another website, and it read every field. On a site that also runs Recon's forms plugin, each entry carries hidden fields saying where the visitor came from, such as `chatgpt.com` for a ChatGPT link or `lawyers.com` for a directory. Those read as a link to another website, so a real lead from AI search or a directory would have gone to Spam with no email sent. The check now reads only what a visitor can type: it leaves out Hidden fields and Recon's own fields (numbered 9001 and up). A link typed in the message still counts. No site ran both plugins when this was found.
+- **Tells Recon the entry was checked.** Recon tags a lead "Verified" only when something checked it for spam, and until now it only knew about reCAPTCHA, which Scout sites do not use. Forms Guard now answers Recon's `recon_gfa_spam_check` filter: yes for a submission that passed the honeypot, the token and the time trap and was not marked as spam by the message check, and nothing for any other entry. On a site without Recon this does nothing.
+
 ## 0.3.7 (2026-11-09)
 
 - **Refuses List answers that carry hidden code.** Gravity Forms 3.1.2 and earlier has a reported critical flaw (CVE-2026-103039, rated 9.8): a List field headed for a Post Custom Field is handed to PHP's unserialize, which can run code on the site if another plugin or theme supplies a way to use it. Forms Guard now checks every List field before Gravity Forms saves anything, and refuses a submission whose answer is serialized PHP (an object, a class or an array in PHP's storage format). Nobody types that into a List field, so real visitors lose nothing. A refusal adds to the monthly blocked count. The real fix is to update Gravity Forms (3.2.2 is out), and this keeps a site safe until it has. Turn it off with the `scout_forms_guard_block_serialized` filter.
