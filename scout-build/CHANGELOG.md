@@ -1,5 +1,12 @@
 # Scout Build changelog
 
+## 0.17.3 (2026-12-14)
+
+- **Staging copies no longer report held emails as failed (Joy, 2026-12-14).** On a staging copy, Scout Core's staging guard sends email only to Scout addresses, on purpose. A form notification addressed to anyone else (the client's own inbox, for example) was dropped by the guard, and Form emails sent counted it as "failed, no reason given", a false [fix]. Now it is counted as held: "2 held on staging", in green, with a note that the live site sends them. A notification with at least one Scout address still counts as sent or failed as before. Live sites are unchanged.
+- **Old false failures are cleared once.** On a staging copy, the first Site status read after updating moves failures noted with no reason to held. A failure that gave a reason (an SMTP error, say) stays a failure. On a live site nothing is moved.
+- Uses Scout Core's `Scout_Core_Staging::is_staging()` and `::allowed()`, checked before use, so an older or missing Scout Core changes nothing. Both are in the Scout Core contract now.
+- `tools/tests/form-mail.php` checks held, not held, live sites and the one-time clean-up (Lint workflow).
+
 ## 0.17.2 (2026-11-11)
 
 - **Admin kit 1.12.0: setup screens go to Scout tools on every site (Joy, 2026-11-11).** Any Scout menu screen that imports, exports, sets up, syncs or migrates (a theme's Import pages, a companion's setup screen) now files under Scout tools, for Sean and Joy only. Spam protection's switches move there from Site status. A theme's copy of the Writing list files there too; the Writing room's own Plus section is its home.

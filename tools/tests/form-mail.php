@@ -169,6 +169,60 @@ $r = $M::build_row( $d, time(), 0, $title );
 ok( 'warn' === $r['state'] && 'Test failed' === $r['value'] && 'bad' !== $r['state'], 'a failed test wants a look, but only form emails count as bad' );
 ok( 1 === count( $GLOBALS['actions']['wp_mail_failed'] ?? array() ), 'only the always-on hook is left' );
 
+// Staging: an email Scout Core's staging guard held back is "held", never failed.
+$reset();
+ok( false === $M::staging_held( 'owner@gmail.example' ), 'without Scout Core nothing counts as held' );
+if ( true ) { // Declared here so the checks above run without it.
+	final class Scout_Core_Staging {
+		public static $staging = true;
+		public static function is_staging() { return self::$staging; }
+		public static function allowed( string $a ) { return str_ends_with( strtolower( trim( $a ) ), '@scoutraleigh.com' ); }
+	}
+}
+ok( true === $M::staging_held( 'owner@gmail.example' ) && true === $M::staging_held( array( 'a@gmail.example', ' b@x.example' ) ), 'staging, nobody at Scout: held' );
+ok( false === $M::staging_held( 'owner@gmail.example, joy@scoutraleigh.com' ), 'staging, one Scout address: not held, it really went' );
+Scout_Core_Staging::$staging = false;
+ok( false === $M::staging_held( 'owner@gmail.example' ), 'live site: a failure is a failure' );
+Scout_Core_Staging::$staging = true;
+$guest = array( 'to' => 'owner@gmail.example' ) + $email;
+$M::before_send( $guest, 'html', $notification, $entry );
+do_action( 'gform_after_email', false, $guest['to'], $guest['subject'], $guest['message'], '', array(), 'html', '', '', '', '', $entry, '' );
+$M::record( 'form', 1, 'Admin notification', true, '', $now - 3600 );
+$d = $M::data();
+ok( true === ( $d['log'][1]['h'] ?? false ) && '' === $d['log'][1]['e'] && array() === $d['last_fail'], 'a held email is noted as held, with no error and no last failure' );
+$d['tally'] = array( '1' => array( gmdate( 'Y-m-d', $now ) => array( 1, 0, 2 ) ) );
+$r = $M::build_row( $d, $now, null, $title );
+ok( 'good' === $r['state'] && '1 sent' === $r['value'] && false !== strpos( $r['note'], '2 held on purpose: this is a staging copy' ), 'held emails never read as failed: ' . $r['note'] );
+$d['tally'] = array( '1' => array( gmdate( 'Y-m-d', $now ) => array( 0, 0, 2 ) ) );
+$r = $M::build_row( $d, $now, null, $title );
+ok( 'good' === $r['state'] && '2 held on staging' === $r['value'], 'only held emails: ok, "2 held on staging"' );
+$c = $M::counts( $d, $now );
+ok( 0 === $c['failed7'] && 2 === $c['held7'] && false === $c['failed24'], 'held emails are counted on their own' );
+
+// Before 0.17.3 a held email read as failed with no reason. Fixed once, on staging only.
+$old = array(
+	'since'     => $now - 5 * $day,
+	'log'       => array(
+		array( 'k' => 'form', 'f' => 5, 'n' => 'Owner notification', 'ok' => false, 'e' => '', 't' => $now - 3600 ),
+		array( 'k' => 'form', 'f' => 5, 'n' => 'Owner notification', 'ok' => false, 'e' => '', 't' => $now - 7200 ),
+		array( 'k' => 'form', 'f' => 1, 'n' => 'Admin notification', 'ok' => false, 'e' => 'SMTP connect() failed', 't' => $now - 2 * $day ),
+	),
+	'tally'     => array(
+		'5' => array( gmdate( 'Y-m-d', $now ) => array( 0, 2 ) ),
+		'1' => array( gmdate( 'Y-m-d', $now - 2 * $day ) => array( 3, 1 ) ),
+	),
+	'last_fail' => array( 'k' => 'form', 'f' => 5, 'n' => 'Owner notification', 'ok' => false, 'e' => '', 't' => $now - 3600 ),
+	'held_fix'  => false,
+);
+$live = $M::fix_old_holds( $old, false );
+ok( $live['held_fix'] && $live['tally'] === $old['tally'] && $live['last_fail'] === $old['last_fail'], 'on a live site the old failures stay as they were' );
+$f = $M::fix_old_holds( $old, true );
+ok( array( 0, 0, 2 ) === $f['tally']['5'][ gmdate( 'Y-m-d', $now ) ] && array( 3, 1 ) === $f['tally']['1'][ gmdate( 'Y-m-d', $now - 2 * $day ) ], 'on staging, no-reason failures move to held; one with a reason stays failed' );
+ok( 'SMTP connect() failed' === $f['last_fail']['e'], 'the last failure becomes the newest real one' );
+$r = $M::build_row( $f, $now, null, $title );
+ok( 'warn' === $r['state'] && '1 of 4 failed' === $r['value'] && false !== strpos( $r['note'], '2 held on purpose' ), 'the row counts only the real failure: ' . $r['value'] );
+ok( $f === $M::fix_old_holds( $f, true ), 'it runs once' );
+
 // Nothing shows without Gravity Forms.
 ok( null === $M::row(), 'no row on a site without Gravity Forms' );
 ob_start();
