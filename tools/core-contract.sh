@@ -56,6 +56,8 @@ scout-core/includes/changelog/class-scout-changelog-admin.php | public static fu
 scout-core/includes/changelog/class-scout-changelog-admin.php | public static function url( array $args = array() ): string | scout-build (Updates step 5: Open Change log)
 scout-core/includes/staging-guard.php | final class Scout_Core_Staging | scout-aeo, scout-analytics (staging hosts, class_exists guarded)
 scout-core/includes/staging-guard.php | const HOSTS = array( | scout-aeo, scout-analytics (Scout_Core_Staging::HOSTS, hosting staging suffixes)
+scout-core/includes/staging-guard.php | public static function is_staging( | scout-build (Form emails sent: held on staging, method_exists guarded)
+scout-core/includes/staging-guard.php | public static function allowed( string $address ) | scout-build (Form emails sent: which addresses the staging guard lets through)
 CONTRACT
 
 exit "$fail"

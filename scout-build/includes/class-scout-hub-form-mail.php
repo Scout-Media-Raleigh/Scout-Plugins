@@ -13,6 +13,10 @@
  * for 30 days. Never the recipient, subject, message, entry or anything a
  * visitor typed.
  *
+ * On a staging copy, Scout Core's staging guard drops mail to anyone outside
+ * Scout, on purpose. A notification it holds back that way is noted as
+ * "held", never as failed, so a staging copy does not raise a false alarm.
+ *
  * Operators can also send a plain test email from Site status. It goes
  * through wp_mail to the shared notice address and never submits a form.
  *
@@ -25,7 +29,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 final class Scout_Hub_Form_Mail {
 
-	const OPTION = 'scout_hub_form_mail';      // { since, log: [ {k, f, n, ok, e, t} ], tally: { form: { Y-m-d: [sent, failed] } }, last_fail }.
+	const OPTION = 'scout_hub_form_mail';      // { since, log: [ {k, f, n, ok, e, t, h} ], tally: { form: { Y-m-d: [sent, failed, held] } }, last_fail, held_fix }.
 	const TEST   = 'scout_hub_form_mail_test'; // admin-post action and nonce.
 	const CAP    = 50;                         // Tries kept in the log.
 	const DAYS   = 30;                         // Days kept in the per-form count.
@@ -98,6 +102,7 @@ final class Scout_Hub_Form_Mail {
 		$result  = func_num_args() > 0 ? $args[0] : false;
 		$entry   = func_num_args() > 11 && is_array( $args[11] ) ? $args[11] : array();
 		$ok      = ! self::is_error( $result ) && (bool) $result;
+		$to      = func_num_args() > 1 ? $args[1] : '';
 		$sending = self::$sending ?? array( 'f' => 0, 'n' => '' );
 		$form    = $sending['f'] ? (int) $sending['f'] : (int) ( $entry['form_id'] ?? 0 );
 		$error   = self::$error;
@@ -110,7 +115,34 @@ final class Scout_Hub_Form_Mail {
 		if ( class_exists( 'Scout_Hub_Form_Test' ) && Scout_Hub_Form_Test::note_email( (string) $sending['n'], $ok, $error ) ) {
 			return;
 		}
+		if ( ! $ok && self::staging_held( $to ) ) {
+			self::record( 'held', $form, (string) $sending['n'], false );
+			return;
+		}
 		self::record( 'form', $form, (string) $sending['n'], $ok, $error );
+	}
+
+	/**
+	 * True when this is a staging copy and Scout Core's staging guard let none
+	 * of these addresses through, so the email was held back on purpose.
+	 *
+	 * @param mixed $to The notification's To: a list, or addresses split by commas.
+	 */
+	public static function staging_held( $to ): bool {
+		if ( ! class_exists( 'Scout_Core_Staging' ) || ! method_exists( 'Scout_Core_Staging', 'is_staging' ) || ! method_exists( 'Scout_Core_Staging', 'allowed' ) ) {
+			return false;
+		}
+		if ( ! Scout_Core_Staging::is_staging() ) {
+			return false;
+		}
+		$list = is_array( $to ) ? $to : explode( ',', (string) $to );
+		foreach ( $list as $address ) {
+			$address = trim( (string) $address );
+			if ( '' !== $address && Scout_Core_Staging::allowed( $address ) ) {
+				return false;
+			}
+		}
+		return true;
 	}
 
 	private static function is_error( $thing ): bool {
@@ -143,34 +175,91 @@ final class Scout_Hub_Form_Mail {
 			'log'       => is_array( $d['log'] ?? null ) ? array_values( $d['log'] ) : array(),
 			'tally'     => is_array( $d['tally'] ?? null ) ? $d['tally'] : array(),
 			'last_fail' => is_array( $d['last_fail'] ?? null ) ? $d['last_fail'] : array(),
+			'held_fix'  => ! empty( $d['held_fix'] ),
 		);
 	}
 
 	/**
-	 * Note one try. $kind is "form" (a Gravity Forms notification) or "test"
-	 * (the Send a test button). Tests go in the log only, never the counts.
+	 * Once, on a staging copy: before 0.17.3 an email the staging guard held
+	 * back was noted as failed with no reason. Those become held. A failure
+	 * that gave a reason stays a failure. Returns the data, fixed or not.
+	 */
+	public static function fix_old_holds( array $data, bool $staging ): array {
+		if ( $data['held_fix'] ) {
+			return $data;
+		}
+		$data['held_fix'] = true;
+		if ( ! $staging ) {
+			return $data;
+		}
+		$moved = array();
+		foreach ( $data['log'] as $i => $row ) {
+			if ( 'form' === ( $row['k'] ?? 'form' ) && empty( $row['ok'] ) && '' === (string) ( $row['e'] ?? '' ) ) {
+				$data['log'][ $i ]['h'] = true;
+				$day                    = gmdate( 'Y-m-d', (int) ( $row['t'] ?? 0 ) );
+				$f                      = (string) (int) ( $row['f'] ?? 0 );
+				$moved[ $f ][ $day ]    = ( $moved[ $f ][ $day ] ?? 0 ) + 1;
+			}
+		}
+		foreach ( $moved as $f => $days ) {
+			foreach ( $days as $day => $n ) {
+				if ( isset( $data['tally'][ $f ][ $day ] ) ) {
+					$cur  = $data['tally'][ $f ][ $day ];
+					$take = min( $n, (int) ( $cur[1] ?? 0 ) );
+					$data['tally'][ $f ][ $day ] = array( (int) ( $cur[0] ?? 0 ), (int) ( $cur[1] ?? 0 ) - $take, (int) ( $cur[2] ?? 0 ) + $take );
+				}
+			}
+		}
+		if ( ! empty( $data['last_fail'] ) && '' === (string) ( $data['last_fail']['e'] ?? '' ) ) {
+			$data['last_fail'] = array();
+			foreach ( $data['log'] as $row ) {
+				if ( 'form' === ( $row['k'] ?? 'form' ) && empty( $row['ok'] ) && empty( $row['h'] ) ) {
+					$data['last_fail'] = $row;
+					break;
+				}
+			}
+		}
+		return $data;
+	}
+
+	/** True when a log row is a failed form email (not a test, not held on staging). */
+	private static function is_failure( array $row ): bool {
+		return 'form' === ( $row['k'] ?? 'form' ) && empty( $row['ok'] ) && empty( $row['h'] );
+	}
+
+	/**
+	 * Note one try. $kind is "form" (a Gravity Forms notification), "held"
+	 * (a notification the staging guard held back on purpose) or "test" (the
+	 * Send a test button). Tests go in the log only, never the counts. Held
+	 * emails are counted on their own, never as failed.
 	 */
 	public static function record( string $kind, int $form, string $name, bool $ok, string $error = '', ?int $now = null ): void {
 		$now  = $now ?? time();
 		$data = self::data();
+		$held = 'held' === $kind;
 		$kind = 'test' === $kind ? 'test' : 'form';
+		$ok   = $held ? false : $ok;
 		$name = trim( (string) preg_replace( '/[<>]/', '', $name ) );
 		$row  = array(
 			'k'  => $kind,
 			'f'  => max( 0, $form ),
 			'n'  => function_exists( 'mb_substr' ) ? mb_substr( $name, 0, 80 ) : substr( $name, 0, 80 ),
 			'ok' => $ok,
-			'e'  => $ok ? '' : self::clean_error( $error ),
+			'e'  => $ok || $held ? '' : self::clean_error( $error ),
 			't'  => $now,
 		);
+		if ( $held ) {
+			$row['h'] = true;
+		}
 		array_unshift( $data['log'], $row );
 		$data['log'] = array_slice( $data['log'], 0, self::CAP );
 		if ( 'form' === $kind ) {
 			$day = gmdate( 'Y-m-d', $now );
 			$f   = (string) $row['f'];
-			$cur = $data['tally'][ $f ][ $day ] ?? array( 0, 0 );
-			$cur[ $ok ? 0 : 1 ]          = (int) ( $cur[ $ok ? 0 : 1 ] ?? 0 ) + 1;
-			$data['tally'][ $f ][ $day ] = array( (int) ( $cur[0] ?? 0 ), (int) ( $cur[1] ?? 0 ) );
+			$cur  = $data['tally'][ $f ][ $day ] ?? array( 0, 0, 0 );
+			$slot = $held ? 2 : ( $ok ? 0 : 1 );
+			$cur[ $slot ]                = (int) ( $cur[ $slot ] ?? 0 ) + 1;
+			$data['tally'][ $f ][ $day ] = array( (int) ( $cur[0] ?? 0 ), (int) ( $cur[1] ?? 0 ), (int) ( $cur[2] ?? 0 ) );
 			$cut = gmdate( 'Y-m-d', $now - self::DAYS * 86400 );
 			foreach ( $data['tally'] as $id => $days ) {
 				$days = array_filter( (array) $days, static fn( $d ) => (string) $d >= $cut, ARRAY_FILTER_USE_KEY );
@@ -180,7 +269,7 @@ final class Scout_Hub_Form_Mail {
 					unset( $data['tally'][ $id ] );
 				}
 			}
-			if ( ! $ok ) {
+			if ( ! $ok && ! $held ) {
 				$data['last_fail'] = $row;
 			}
 		}
@@ -193,31 +282,34 @@ final class Scout_Hub_Form_Mail {
 	/* ---- Counting ------------------------------------------------------ */
 
 	/**
-	 * Form emails sent and failed in the last 7 and 30 days (whole days, UTC,
-	 * today included), and whether any failed in the last 24 hours.
+	 * Form emails sent, failed and held on staging in the last 7 and 30 days
+	 * (whole days, UTC, today included), and whether any failed in the last
+	 * 24 hours.
 	 *
-	 * @return array{sent7:int, failed7:int, sent30:int, failed30:int, failed24:bool}
+	 * @return array{sent7:int, failed7:int, held7:int, sent30:int, failed30:int, held30:int, failed24:bool}
 	 */
 	public static function counts( array $data, int $now ): array {
 		$from7  = gmdate( 'Y-m-d', $now - 6 * 86400 );
 		$from30 = gmdate( 'Y-m-d', $now - ( self::DAYS - 1 ) * 86400 );
-		$c      = array( 'sent7' => 0, 'failed7' => 0, 'sent30' => 0, 'failed30' => 0, 'failed24' => false );
+		$c      = array( 'sent7' => 0, 'failed7' => 0, 'held7' => 0, 'sent30' => 0, 'failed30' => 0, 'held30' => 0, 'failed24' => false );
 		foreach ( (array) $data['tally'] as $days ) {
 			foreach ( (array) $days as $day => $n ) {
 				$day = (string) $day;
 				if ( $day >= $from30 ) {
 					$c['sent30']   += (int) ( $n[0] ?? 0 );
 					$c['failed30'] += (int) ( $n[1] ?? 0 );
+					$c['held30']   += (int) ( $n[2] ?? 0 );
 				}
 				if ( $day >= $from7 ) {
 					$c['sent7']   += (int) ( $n[0] ?? 0 );
 					$c['failed7'] += (int) ( $n[1] ?? 0 );
+					$c['held7']   += (int) ( $n[2] ?? 0 );
 				}
 			}
 		}
 		$day_ago = $now - 86400;
 		foreach ( (array) $data['log'] as $row ) {
-			if ( 'form' === ( $row['k'] ?? 'form' ) && empty( $row['ok'] ) && (int) ( $row['t'] ?? 0 ) >= $day_ago ) {
+			if ( self::is_failure( (array) $row ) && (int) ( $row['t'] ?? 0 ) >= $day_ago ) {
 				$c['failed24'] = true;
 			}
 		}
@@ -249,6 +341,10 @@ final class Scout_Hub_Form_Mail {
 		}
 		$now  = time();
 		$data = self::data();
+		if ( ! $data['held_fix'] ) {
+			$data = self::fix_old_holds( $data, class_exists( 'Scout_Core_Staging' ) && method_exists( 'Scout_Core_Staging', 'is_staging' ) && Scout_Core_Staging::is_staging() );
+			update_option( self::OPTION, $data, false );
+		}
 		if ( ! $data['since'] ) {
 			// Counting starts now, so entries from before this never read as missing emails.
 			$data['since'] = $now;
@@ -256,7 +352,7 @@ final class Scout_Hub_Form_Mail {
 		}
 		$c       = self::counts( $data, $now );
 		$entries = null;
-		if ( ! $c['sent30'] && ! $c['failed30'] ) {
+		if ( ! $c['sent30'] && ! $c['failed30'] && ! $c['held30'] ) {
 			$entries = self::entries_since( max( $now - self::DAYS * 86400, $data['since'] ) );
 		}
 		$title = static function ( int $id ): string {
@@ -306,6 +402,13 @@ final class Scout_Hub_Form_Mail {
 				: sprintf( __( 'Last test failed %1$s: %2$s.', 'scout-build' ), self::day( (int) $test['t'] ), '' !== (string) $test['e'] ? rtrim( (string) $test['e'], '.' ) : __( 'no reason given', 'scout-build' ) ) );
 		}
 		$test_failed = $test && empty( $test['ok'] ) && (int) $test['t'] >= $now - 7 * 86400;
+		if ( $c['held7'] ) {
+			$tail = ' ' . sprintf(
+				/* translators: %d: emails held */
+				_n( '%d held on purpose: this is a staging copy, so email goes only to Scout addresses. The live site sends them.', '%d held on purpose: this is a staging copy, so email goes only to Scout addresses. The live site sends them.', $c['held7'], 'scout-build' ),
+				$c['held7']
+			) . $tail;
+		}
 
 		if ( $c['failed7'] ) {
 			$total = $c['sent7'] + $c['failed7'];
@@ -341,6 +444,15 @@ final class Scout_Hub_Form_Mail {
 			) ) + array(
 				/* translators: %d: emails sent */
 				'note' => sprintf( _n( '%d sent in the last 7 days, none failed.', '%d sent in the last 7 days, none failed.', $c['sent7'], 'scout-build' ), $c['sent7'] ) . $tail,
+			);
+		}
+		if ( $c['held7'] ) {
+			return $row + ( $test_failed ? $failed_test : array(
+				/* translators: %d: emails held */
+				'value' => sprintf( _n( '%d held on staging', '%d held on staging', $c['held7'], 'scout-build' ), $c['held7'] ),
+				'state' => 'good',
+			) ) + array(
+				'note' => ltrim( $tail ),
 			);
 		}
 		if ( $c['sent30'] || $c['failed30'] ) {
