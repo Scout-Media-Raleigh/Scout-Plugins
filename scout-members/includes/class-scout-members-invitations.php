@@ -28,6 +28,7 @@ final class Scout_Members_Invitations {
 	const OPTION  = 'scout_members_invitation_questions';
 	const PAGE    = 'scout_members_invitations_page';
 	const MIN_SEC = 4;
+	const MAX_MB  = 8;
 
 	public static function boot(): void {
 		add_action( 'init', array( __CLASS__, 'register' ) );
@@ -63,7 +64,7 @@ final class Scout_Members_Invitations {
 				'show_ui'      => true,
 				'show_in_menu' => Scout_Members_Admin::SLUG,
 				'show_in_rest' => false,
-				'supports'     => array( 'title' ),
+				'supports'     => array( 'title', 'thumbnail' ),
 				'map_meta_cap' => false,
 				'capabilities' => array(
 					'edit_post'              => $cap,
@@ -152,7 +153,7 @@ final class Scout_Members_Invitations {
 				get_the_date( '', $id ),
 			)
 		);
-		$out .= '<p class="sm-invite-meta">' . esc_html( implode( ' · ', $meta ) ) . '</p><dl class="sm-invite-answers">';
+		$out .= '<p class="sm-invite-meta">' . esc_html( implode( ' · ', $meta ) ) . '</p>' . self::image( $id ) . '<dl class="sm-invite-answers">';
 		// Tick boxes (agreements) are for the owner's record, not for the card.
 		$ticks = array();
 		foreach ( self::questions() as $q ) {
@@ -169,6 +170,29 @@ final class Scout_Members_Invitations {
 			$out .= '<div><dt>' . esc_html( $q ) . '</dt><dd>' . wp_kses_post( make_clickable( wpautop( esc_html( $a ) ) ) ) . '</dd></div>';
 		}
 		return $out . '</dl></article>';
+	}
+
+	/**
+	 * The member's photo or their own invitation image, shown whole (a flyer keeps its words).
+	 * It links to the full size so small print can be read.
+	 */
+	private static function image( int $id ): string {
+		$img = (int) get_post_thumbnail_id( $id );
+		if ( ! $img ) {
+			return '';
+		}
+		$full = wp_get_attachment_image_url( $img, 'full' );
+		$tag  = wp_get_attachment_image(
+			$img,
+			'large',
+			false,
+			array(
+				/* translators: %s: invitation title. */
+				'alt'     => sprintf( __( 'Image for the invitation: %s', 'scout-members' ), get_the_title( $id ) ),
+				'loading' => 'lazy',
+			)
+		);
+		return $tag ? '<figure class="sm-invite-image"><a href="' . esc_url( (string) $full ) . '" target="_blank" rel="noopener">' . $tag . '</a></figure>' : '';
 	}
 
 	/** [scout_invitations level="2"]: level sets the heading level of the invitation titles (2 unless set). */
@@ -235,6 +259,7 @@ final class Scout_Members_Invitations {
 			'sent'     => __( 'Thank you. Your invitation is in. It shows on this page once it has been read.', 'scout-members' ),
 			'down'     => __( 'Your invitation has been taken down.', 'scout-members' ),
 			'missing'  => __( 'A few required answers are missing. Please check the form and send it again.', 'scout-members' ),
+			'image'    => __( 'That image could not be added. Use a JPG, PNG or WebP under the size limit, or send it without one.', 'scout-members' ),
 			'tooquick' => __( 'That was very fast. Please check your answers and send the form again.', 'scout-members' ),
 		);
 		if ( ! isset( $texts[ $msg ] ) ) {
@@ -244,7 +269,7 @@ final class Scout_Members_Invitations {
 	}
 
 	private static function form(): string {
-		$out  = '<form class="sm-form sm-invite-form" method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" id="sm-invite-form">';
+		$out  = '<form class="sm-form sm-invite-form" method="post" enctype="multipart/form-data" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" id="sm-invite-form">';
 		$out .= '<input type="hidden" name="action" value="scout_members_invite">' . wp_nonce_field( 'scout_members_invite', '_sm_nonce', true, false );
 		$out .= '<input type="hidden" name="sm_t" value="' . esc_attr( (string) time() ) . '">';
 		$out .= '<p class="sm-hp" aria-hidden="true"><label for="sm-invite-website2">' . esc_html__( 'Leave this empty', 'scout-members' ) . '</label><input type="text" id="sm-invite-website2" name="sm_website2" tabindex="-1" autocomplete="off"></p>';
@@ -256,6 +281,10 @@ final class Scout_Members_Invitations {
 			}
 			$out .= Scout_Members_Form::question( $q );
 		}
+		$out .= '<p class="sm-field sm-invite-upload"><label for="sm-invite-image">' . esc_html__( 'A photo, or your own invitation image (optional)', 'scout-members' ) . '</label>'
+			. '<input type="file" id="sm-invite-image" name="sm_image" accept="image/jpeg,image/png,image/webp">'
+			/* translators: %d: size limit in megabytes. */
+			. '<span class="sm-help">' . esc_html( sprintf( __( 'JPG, PNG or WebP, up to %d MB. Made your own invitation? Upload it here and it shows whole. Only use photos of people who said yes to being shown.', 'scout-members' ), self::MAX_MB ) ) . '</span></p>';
 		$out .= Scout_Members_Form::input( 'until', __( 'Show it until (optional)', 'scout-members' ), 'date', false, '', __( 'After this date it comes down by itself.', 'scout-members' ) );
 		$out .= '<p><button type="submit" class="sm-button wp-element-button">' . esc_html__( 'Send my invitation', 'scout-members' ) . '</button></p>';
 		$out .= '<p class="sm-help">' . esc_html__( 'Only the people who run the membership read it before it goes up. Members see it on this page, never anyone else.', 'scout-members' ) . '</p>';
@@ -303,6 +332,10 @@ final class Scout_Members_Invitations {
 			self::back( 'missing', '#sm-invite-form' );
 		}
 		update_post_meta( $id, self::META, $ans );
+		if ( ! self::attach_image( (int) $id ) ) {
+			wp_delete_post( $id, true );
+			self::back( 'image', '#sm-invite-form' );
+		}
 		$until = Scout_Members::clean_date( (string) ( $m['until'] ?? '' ) );
 		if ( '' !== $until ) {
 			update_post_meta( $id, self::UNTIL, $until );
@@ -313,11 +346,79 @@ final class Scout_Members_Invitations {
 		self::back( 'sent' );
 	}
 
+	/**
+	 * Saves the optional upload as the invitation's featured image.
+	 * Re-encodes it first so phone location data (EXIF GPS) never reaches the site.
+	 * True when there was nothing to add or it was added.
+	 */
+	private static function attach_image( int $id ): bool {
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing,WordPress.Security.ValidatedSanitizedInput -- nonce checked in submit(); the file is checked below.
+		$f = $_FILES['sm_image'] ?? null;
+		if ( ! is_array( $f ) || UPLOAD_ERR_NO_FILE === (int) ( $f['error'] ?? UPLOAD_ERR_NO_FILE ) ) {
+			return true;
+		}
+		if ( UPLOAD_ERR_OK !== (int) $f['error'] || (int) $f['size'] > self::MAX_MB * MB_IN_BYTES || ! is_uploaded_file( (string) $f['tmp_name'] ) ) {
+			return false;
+		}
+		$mimes = array(
+			'jpg|jpeg' => 'image/jpeg',
+			'png'      => 'image/png',
+			'webp'     => 'image/webp',
+		);
+		require_once ABSPATH . 'wp-admin/includes/file.php';
+		require_once ABSPATH . 'wp-admin/includes/image.php';
+		require_once ABSPATH . 'wp-admin/includes/media.php';
+		$check = wp_check_filetype_and_ext( (string) $f['tmp_name'], (string) $f['name'], $mimes );
+		if ( empty( $check['type'] ) ) {
+			return false;
+		}
+		$editor = wp_get_image_editor( (string) $f['tmp_name'] );
+		if ( is_wp_error( $editor ) ) {
+			return false;
+		}
+		$editor->maybe_exif_rotate();
+		$size = $editor->get_size();
+		$w    = (int) $size['width'];
+		// A resize always re-encodes, which drops the photo's metadata in both image libraries.
+		if ( $w > 8 ) {
+			// WordPress treats 1 px either way as the same size, so step down a few pixels.
+			$editor->resize( $w > 2400 ? 2400 : $w - 4, 0 );
+		}
+		$tmp   = wp_tempnam( 'sm-invite' );
+		$saved = $editor->save( $tmp . '.' . wp_get_default_extension_for_mime_type( $check['type'] ), $check['type'] );
+		wp_delete_file( $tmp );
+		if ( is_wp_error( $saved ) || ! @copy( $saved['path'], (string) $f['tmp_name'] ) ) { // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- failure is handled.
+			return false;
+		}
+		wp_delete_file( $saved['path'] );
+		$_FILES['sm_image']['size'] = (int) filesize( (string) $f['tmp_name'] );
+		$_FILES['sm_image']['type'] = $check['type'];
+		$att = media_handle_upload(
+			'sm_image',
+			$id,
+			array( 'post_title' => get_the_title( $id ) ),
+			array(
+				'test_form' => false,
+				'mimes'     => $mimes,
+			)
+		);
+		if ( is_wp_error( $att ) ) {
+			return false;
+		}
+		set_post_thumbnail( $id, (int) $att );
+		return true;
+	}
+
 	public static function withdraw(): void {
 		$id = isset( $_POST['invitation'] ) ? absint( $_POST['invitation'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- checked next.
 		check_admin_referer( 'scout_members_invite_withdraw_' . $id, '_sm_nonce' );
 		if ( ! $id || self::TYPE !== get_post_type( $id ) || (int) get_post_field( 'post_author', $id ) !== get_current_user_id() ) {
 			wp_die( esc_html__( 'You can only take down your own invitations.', 'scout-members' ), 403 );
+		}
+		// The image goes for good: a photo a member took down should not stay on the site.
+		$img = (int) get_post_thumbnail_id( $id );
+		if ( $img ) {
+			wp_delete_attachment( $img, true );
 		}
 		wp_trash_post( $id );
 		self::back( 'down' );
@@ -349,7 +450,7 @@ final class Scout_Members_Invitations {
 		if ( $user ) {
 			echo '<p><strong>' . esc_html__( 'From', 'scout-members' ) . ':</strong> ' . esc_html( $user->display_name ) . ' &middot; <a href="' . esc_url( Scout_Members_Admin::url( 'members' ) . '#sm-member-' . $user->ID ) . '">' . esc_html__( 'Their membership', 'scout-members' ) . '</a></p>';
 		}
-		echo '<p class="description">' . esc_html__( 'Publish puts it on the members page and emails the member. Move to Trash sends nothing. You can tidy the wording first.', 'scout-members' ) . '</p>';
+		echo '<p class="description">' . esc_html__( 'Publish puts it on the members page and emails the member. Move to Trash sends nothing. You can tidy the wording first. Any image they sent is under Featured image: look at it before you publish, and remove it if it shows anyone who has not said yes.', 'scout-members' ) . '</p>';
 		$i = 0;
 		foreach ( self::answers( (int) $post->ID ) as $q => $a ) {
 			++$i;
@@ -517,6 +618,10 @@ final class Scout_Members_Invitations {
 	public static function erase_data( string $email ): array {
 		$ids = self::ids_by( $email );
 		foreach ( $ids as $id ) {
+			$img = (int) get_post_thumbnail_id( $id );
+			if ( $img ) {
+				wp_delete_attachment( $img, true );
+			}
 			wp_delete_post( $id, true );
 		}
 		return array(

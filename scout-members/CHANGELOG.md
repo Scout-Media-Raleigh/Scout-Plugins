@@ -1,5 +1,12 @@
 # Scout Members changelog
 
+## 0.6.0 (2026-12-15)
+
+- **An image on member invitations.** The Post an invitation form takes one optional image: a photo, or an invitation the member designed. JPG, PNG or WebP, up to 8 MB. It becomes the invitation's featured image and shows whole at the top of its card (a flyer keeps its words), linking to the full size.
+- **Location data never reaches the site.** The image is re-encoded before it is saved, which drops phone metadata such as GPS, and is turned upright first.
+- **The owner checks it.** The image waits with the invitation under Featured image until Publish. A file that is not an image, or is too big, sends the member back with a plain note and nothing is saved.
+- **Taking an invitation down deletes its image**, and the privacy eraser removes it with the member's invitations.
+
 ## 0.5.2 (2026-11-11)
 
 - **Admin kit 1.12.0: setup screens go to Scout tools on every site (Joy, 2026-11-11).** Any Scout menu screen that imports, exports, sets up, syncs or migrates (a theme's Import pages, a companion's setup screen) now files under Scout tools, for Sean and Joy only. Spam protection's switches move there from Site status. A theme's copy of the Writing list files there too; the Writing room's own Plus section is its home.

@@ -89,6 +89,9 @@
 .sm-invite { padding: 1.25em 1.5em; border: 1px solid var(--sm-line, var(--scout-line, rgba(127, 127, 127, .28))); border-radius: var(--scout-members-radius, var(--scout-radius-card, 14px)); }
 .sm-invite-title { margin: 0 0 .2em; font-size: 1.17em; text-wrap: balance; }
 .sm-invite-meta { margin: 0 0 1em; font-size: .85em; opacity: .75; }
+.sm-invite-image { margin: 0 0 1em; }
+.sm-invite-image a { display: block; }
+.sm-invite-image img { display: block; width: 100%; height: auto; max-height: 560px; object-fit: contain; border-radius: 10px; background: rgba(127, 127, 127, .08); }
 .sm-invite-answers { margin: 0; display: grid; gap: .9em; }
 .sm-invite-answers dt { font-size: .8em; text-transform: uppercase; letter-spacing: .08em; opacity: .7; }
 .sm-invite-answers dd { margin: .25em 0 0; }
