@@ -108,7 +108,9 @@ in the Events toolbar menu, so one screen shows everything waiting.
 - `[scout_invitations]` member invitations, on a members page: the ones the
   owner has published, a form to post one, and each member's own with a way
   to take it down. New ones wait under **Members, Invitations** until the
-  owner publishes them. Questions: Settings, Invitation questions.
+  owner publishes them. Questions: Settings, Invitation questions. Members
+  can add one image (a photo or their own invitation design, JPG, PNG or
+  WebP, up to 8 MB); it shows whole at the top of the card.
 - `[scout_member_signin]` the sign-in form. The members-only note and the
   membership page already carry it.
 - `[scout_member_link]`, or a menu custom link to `#scout-member-link`: reads
@@ -204,7 +206,7 @@ Class names stay stable for themes: `.sm-portal`, `.sm-form`, `.sm-group`,
 `.sm-badge`, `.sm-facts`, `.sm-gate`, `.sm-signin-form`, `.sm-signin-more`,
 `.sm-home`, `.sm-perks`, `.sm-perk`, `.sm-perk-title`, `.sm-perk-tag`,
 `.sm-perk-text`, `.sm-member-link`, `.sm-invitations`, `.sm-invite`,
-`.sm-invite-title`, `.sm-invite-meta`, `.sm-invite-answers`, `.sm-mine`,
+`.sm-invite-title`, `.sm-invite-meta`, `.sm-invite-image`, `.sm-invite-answers`, `.sm-mine`,
 `.sm-invite-new`, `.sm-invite-form`, `.sm-pay`, `.sm-pay-note`,
 `.sm-thanks` (the order received note).
 
@@ -231,7 +233,7 @@ the theme, and say so in the changelog.
 | Membership applications: first and last name, email, the plan chosen, the answers to the application questions the owner writes (these can include an address, phone number or date), the age and agreement confirmations, and the date applied | This website's database, on the person's account | Until someone deletes it. The site's privacy eraser tool removes the membership record by email address but leaves the account itself. | Emailed to the site's own address (the applicant's name and a link only) |
 | A member account: a login name made from the email, the email address, first and last name, and a random starting password | This website's user accounts | Until someone deletes it | Nobody |
 | Membership record: status, plan, join, renewal and payment dates, dues details, staff notes, renewal reminder dates, payments flagged for review, and a history of what happened | This website's database, on the member's account | Until someone deletes it. The history keeps only its newest 50 lines. The site's privacy eraser tool removes the record by email address. | Nobody |
-| Member invitations: the title, the answers to the invitation questions (often a contact line), and a show-until date | This website's database, as private posts read by administrators and, once approved, by signed-in members | Until someone deletes it. A member who takes one down moves it to the WordPress trash. The site's privacy eraser tool deletes a member's invitations. | Emailed to the site's own address (the title and a link only) |
+| Member invitations: the title, the answers to the invitation questions (often a contact line), a show-until date, and an optional image | This website's database, as private posts read by administrators and, once approved, by signed-in members. The image is a file in the media library (re-encoded so it carries no photo metadata); anyone with its address can open it | Until someone deletes it. A member who takes one down moves it to the WordPress trash and deletes its image. The site's privacy eraser tool deletes a member's invitations and their images. | Emailed to the site's own address (the title and a link only) |
 | For dues paid through the site's checkout: which member an order pays for, and a list of dues orders no member matched (only when WooCommerce is active) | The WooCommerce order and a list in this website's database | Until someone deletes it. An order leaves the unmatched list once staff match it. | Nobody |
 
 | Cookie | Why | How long |
