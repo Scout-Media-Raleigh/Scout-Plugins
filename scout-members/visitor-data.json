@@ -20,9 +20,9 @@
       "shared": ""
     },
     {
-      "what": "Member invitations: the title, the answers to the invitation questions (often a contact line), and a show-until date",
-      "where": "This website's database, as private posts read by administrators and, once approved, by signed-in members",
-      "kept": "Until someone deletes it. A member who takes one down moves it to the WordPress trash. The site's privacy eraser tool deletes a member's invitations.",
+      "what": "Member invitations: the title, the answers to the invitation questions (often a contact line), a show-until date, and an optional image",
+      "where": "This website's database, as private posts read by administrators and, once approved, by signed-in members. The image is a file in the media library (re-encoded so it carries no photo metadata); anyone with its address can open it",
+      "kept": "Until someone deletes it. A member who takes one down moves it to the WordPress trash and deletes its image. The site's privacy eraser tool deletes a member's invitations and their images.",
       "shared": "Emailed to the site's own address (the title and a link only)"
     },
     {
